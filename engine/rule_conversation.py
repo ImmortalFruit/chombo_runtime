@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 from datetime import datetime, timezone
 from typing import Any, Mapping
+from engine.conversation_profile_assets import ProfileAssets
 
 from engine.rule_drafts import (
     DraftStore,
@@ -18,6 +19,33 @@ from engine.rule_drafts import (
     strict_json,
     validate_ref,
 )
+
+
+def _candidate_registry(root):
+    """Read only the store-bound registry and expose bounded search labels."""
+    assets=None
+    try:
+        assets=ProfileAssets(root)
+        document=assets.read('registry.v1.json')
+        if (type(document) is not dict or type(document.get('schema_version')) is not int
+                or document['schema_version']!=1 or set(document)!={'schema_version','profiles'}):raise ValueError()
+        entries=document['profiles']
+        if type(entries) is not list or not 1<=len(entries)<=64:raise ValueError()
+        seen=set();result=[]
+        for entry in entries:
+            if (type(entry) is not dict or set(entry)!={'ruleset_id','ruleset_version','profile_id','path','aliases'}
+                    or any(type(entry[key]) is not str or not 1<=len(entry[key])<=256
+                           for key in ('ruleset_id','ruleset_version','profile_id','path'))
+                    or type(entry['aliases']) is not list or not 1<=len(entry['aliases'])<=64
+                    or any(type(alias) is not str or not 1<=len(alias)<=256 for alias in entry['aliases'])
+                    or len(set(entry['aliases']))!=len(entry['aliases']) or entry['profile_id'] in seen):raise ValueError()
+            seen.add(entry['profile_id'])
+            result.append({'profile_id':entry['profile_id'],'ruleset_id':entry['ruleset_id'],'aliases':list(entry['aliases'])})
+        return result
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        raise RuleProfileError('REVIEW_REQUIRED',{'reason':'CONVERSATION_REGISTRY_UNAVAILABLE'}) from None
+    finally:
+        if assets is not None:assets.close()
 
 
 def _question(code: str, *, path: str, candidates=(), dimension_ids=()) -> dict:
@@ -43,8 +71,7 @@ class RuleDraftConversation:
             return []
         needle = query.strip().casefold()
         approval = self.store.validator.catalogs()[0]
-        registry = self.store.validator.root / "engine/profiles/registry.v1.json"
-        entries = strict_json(registry.read_bytes()).get("profiles", [])
+        entries = _candidate_registry(self.store.validator.root)
         approved = {entry["ref"]["profile_id"]: entry["ref"] for entry in approval["profiles"]}
         exact, partial = [], []
         for item in entries:

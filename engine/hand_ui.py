@@ -6,6 +6,8 @@ import base64
 import json
 from pathlib import Path
 from typing import Any, Mapping
+from engine.conversation_label_assets import score_labels
+from engine.display_binary_assets import display_assets
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,27 +25,13 @@ class HandUIError(ValueError):
 
 
 def embedded_assets() -> dict[str, str]:
-    assets = {
-        path.stem: f"data:image/png;base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
-        for path in sorted(TILE_ASSET_DIR.glob("*.png"))
-    }
-    if "facedown" not in assets:
-        raise HandUIError("MISSING_TILE_ASSETS", {"path": str(TILE_ASSET_DIR)})
-    for value, filename in (
-        ("100", "riichi-stick-100.png"),
-        ("1000", "riichi-stick-1000.png"),
-    ):
-        path = POINT_STICK_DIR / filename
-        assets[f"stick-{value}"] = (
-            f"data:image/png;base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
-        )
-    for path in sorted(SOUND_ASSET_DIR.glob("*.wav")):
-        assets[f"sound-{path.stem}"] = (
-            f"data:audio/wav;base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
-        )
-    return assets
+    try:
+        return {name: f"data:{media};base64,{base64.b64encode(raw).decode('ascii')}"
+                for name, media, raw in display_assets(ROOT)}
+    except (OSError, ValueError, TypeError):
+        raise HandUIError('MISSING_TILE_ASSETS', {'reason': 'DISPLAY_ASSETS_UNAVAILABLE'}) from None
 
 
 def display_terms() -> dict[str, str]:
     """Load Japanese labels without putting localized prose in hand logs."""
-    return json.loads(DISPLAY_TERMS_PATH.read_text(encoding="utf-8"))
+    return score_labels(ROOT)

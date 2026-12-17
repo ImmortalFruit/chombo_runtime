@@ -18,6 +18,9 @@ from engine.seed import resolve_seed
 
 class AutonomousViewerServer(ThreadingHTTPServer):
     """Keep one latest projection, without frame queues or browser acknowledgments."""
+    # Browser asset loads and API polls can burst before the accept loop runs.
+    request_queue_size = 128
+
 
     def __init__(self, address, session, *, display: str = "closed"):
         if display not in {"closed", "open"}:

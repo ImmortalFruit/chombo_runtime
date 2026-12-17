@@ -44,9 +44,7 @@ class StartupRecoveryClassifier:
 
     def classify_all(self, owner_id: str) -> list[dict[str, Any]]:
         decisions = []
-        if not self.root.exists():
-            return decisions
-        for directory in sorted(path for path in self.root.iterdir() if path.is_dir()):
+        for directory in self.store._operation_directories():
             decisions.append(self.classify(directory.name, owner_id).to_dict())
         return decisions
 
@@ -54,7 +52,7 @@ class StartupRecoveryClassifier:
         documents: list[dict[str, Any]] = []
         directory = self.root / operation_id
         try:
-            paths = sorted(directory.glob("*.json"))
+            paths = sorted(self.store._paths(directory))
             if not paths:
                 return self._decision(operation_id, None, "RECOVERY_IMPOSSIBLE", "OPERATION_PHASE_MISSING")
             for path in paths:

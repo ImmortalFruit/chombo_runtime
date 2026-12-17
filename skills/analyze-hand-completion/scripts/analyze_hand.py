@@ -42,7 +42,8 @@ def main() -> int:
             if not isinstance(claimants, list):
                 parser.error("--claimants-json must contain a JSON list")
             profile = args.multiple_ron_profile or "m_league_head_bump"
-            profiles = json.loads(MULTIPLE_RON_PROFILE_PATH.read_text())["profiles"]
+            from engine.direct_profile_file import read_profile_json
+            profiles = read_profile_json(MULTIPLE_RON_PROFILE_PATH)["profiles"]
             result = resolve_multiple_ron(claimants, profiles[profile])
             result["profile"] = profile
             result["profile_source"] = "explicit" if args.multiple_ron_profile else "agent_default"
@@ -52,6 +53,10 @@ def main() -> int:
             context = json.loads(args.context_json)
             if not isinstance(context, dict):
                 parser.error("--context-json must contain a JSON object")
+            if "own_discards" in context:
+                history = context["own_discards"]
+                if not isinstance(history, list) or any(not isinstance(tile, str) for tile in history):
+                    raise ValueError("own_discards must be a JSON array of tile strings")
             result = analyze_win(args.notation, args.win_tile, args.method, context=context)
         elif args.fixed_meld_count:
             if not args.notation:

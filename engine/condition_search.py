@@ -15,7 +15,7 @@ from engine.match_state import MatchState
 from engine.rule_profiles import ResolvedRuleProfile
 
 
-CALCULATOR_VERSION = "chombo.condition-search.v0.4.7"
+CALCULATOR_VERSION = "chombo.condition-search.v0.4.8"
 
 
 @dataclass(frozen=True)

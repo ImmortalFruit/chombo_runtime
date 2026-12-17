@@ -24,6 +24,7 @@ from engine.application_schema import (
 from engine.hand_completion import analyze_hand, standard_wait_tiles_with_fixed_melds
 from engine.local_calculations import CALCULATOR_VERSION
 from engine.position_conversation import ANALYSIS_CONCEPT_IDS, PositionConversationGate
+from engine import qualified_operations
 
 
 NOTATION_IDS = tuple("tile.notation.compact." + suffix for suffix in ("numbered", "honor", "hand", "red_five"))
@@ -71,6 +72,12 @@ class Application:
             for operation in result["operations"]:
                 if operation["operation"] in CONNECTED:
                     operation.update(available=False, reason_code="REVIEW_REQUIRED")
+        for item in result['operations']:
+            if item['operation'] in qualified_operations.OPERATIONS:
+                try:
+                    qualified_operations.qualify(self.concepts_dir.parent,item['operation'])
+                    item.update(available=True,reason_code=None)
+                except (OSError,ValueError,KeyError,TypeError):item.update(available=False,reason_code='REVIEW_REQUIRED')
         if self.services:
             result["operations"].append({"operation": "interaction.list", "input_type": "v1_1.interaction.list.input",
                 "result_type": "v1_1.interaction.list.result", "type_version": "1.1.0", "available": True, "reason_code": None})
@@ -175,7 +182,9 @@ class Application:
                         result = self._envelope(request, data=decision)
                         self._requests[key] = (digest, result)
                         return deepcopy(result)
-                self._qualified()
+                if operation in qualified_operations.OPERATIONS:
+                    core_concepts=qualified_operations.qualify(self.concepts_dir.parent,operation)
+                else:self._qualified()
             except (OSError, ValueError, KeyError, TypeError):
                 return self._envelope(request, code="REVIEW_REQUIRED")
             if previous:
@@ -185,6 +194,11 @@ class Application:
                     data = self._hand(request["input"])
                     meta = {"engine_version": CALCULATOR_VERSION, "rule_ref": None,
                             "applied_concept_ids": list(ANALYSIS_CONCEPT_IDS + NOTATION_IDS), "position_ref": None}
+                elif operation in qualified_operations.OPERATIONS:
+                    data=json.loads(json.dumps(qualified_operations.execute(self.concepts_dir.parent,operation,request['input']),allow_nan=False))
+                    qualified_operations.qualify(self.concepts_dir.parent,operation)
+                    meta={'engine_version':'chombo.qualified-operations.v1','rule_ref':None,
+                          'applied_concept_ids':core_concepts,'position_ref':None}
                 else:
                     gate = context.conversations
                     data = gate.snapshot(ref_id, subject_only=True) if operation == "position.snapshot" else gate.answer(ref_id)

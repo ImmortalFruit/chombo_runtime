@@ -163,5 +163,9 @@ def query(inputs, *, store, concepts_dir, producer, request_id):
                 }
                 for participant, value in starting.items() if value is not None and participant in final
             }
-    return {"status": response["status"], "reason_code": response.get("limit_reason"),
+    reason = response.get("limit_reason")
+    if response["status"] == "RULES_INCOMPLETE":
+        reason = next((item.get("reason") for item in response.get("evidence", ())
+                       if item.get("reason") == "YAKUMAN_SEARCH_BOUND_UNRESOLVED"), reason)
+    return {"status": response["status"], "reason_code": reason,
             "response": response, "display_points": display_points}

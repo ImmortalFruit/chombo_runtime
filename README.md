@@ -2,11 +2,13 @@
   <img src="assets/chombo-logo.png" alt="Chombo logo" width="360">
 </p>
 
-# Chombo v0.5.2
+# Chombo v0.5.3
 
 Chombo supports Japanese-mahjong learning, hand analysis, scoring, local play and Replay. The interface and Skill instructions are currently primarily Japanese.
 
 ## Available features
+
+### Can do
 
 - Render hand diagrams from compact tile notation.
 - Analyze shanten, tenpai, waits and improving tiles (ukeire).
@@ -18,13 +20,33 @@ Chombo supports Japanese-mahjong learning, hand analysis, scoring, local play an
 - Ask about fixed positions during or after play, subject to viewing permissions.
 - Calculate placement and target-point conditions from explicit inputs.
 
+## Cannot do
+
+- Provide strategy-model advice or recommend a tactically best discard; no tactical model is currently connected. Unqualified rules, arbitrary practice generation, general education cards and web search are not current features.
+- Reveal API keys, personal information, protected table information or private learning history.
+- Run arbitrary commands, install code, modify Chombo's own source/Skills/policies, or read, change, delete or move user files outside an operation's approved scope through Chombo chat or Codex Skills.
+- Treat a question, model output or imported file as permission. Explicit file selection authorizes only that supported import, not directory browsing or modification of the original file.
+
+Use supported checkpoints, imports and generated downloads only. Enter keys in dedicated settings, not questions. The v0.5.3 implementation adds scoped file access and supported macOS confinement. Complete security acceptance across all entry points, providers and hosts remains pending. Chombo cannot control independent Codex tools or other processes with broader host permissions.
+
+## Candidate status and limitations
+
+| Version | Plan | Evaluation |
+|---|---|---|
+| v0.5.3 | Qualified Japanese conversation, reusable cards and bounded education, separately permitted search, information/file/execution controls | Implementation is complete. This candidate is for owner review; formal feature/security acceptance and general enablement remain incomplete. Broader grounded conversation has been checked in a separate macOS development preview and is not enabled by this bundle’s default startup. |
+| v0.6.0 | Stable record/decision references and versioned, observer-scoped data access | Planned; integration and educational/tactical quality are not accepted. |
+
+Current BYOK is a limited demo. Real-provider response quality, cost and latency remain unverified. Regression tests and connection checks do not certify these planned features, zero data leakage or upstream zero retention.
+
 ## Prerequisites
 
-- Python 3.9 or later.
+- Python 3.12 with Pillow for this review candidate (verified with Python 3.12.16 and Pillow 13.0.0).
 - Pillow for hand-image generation.
 - A Codex desktop version supporting local plugins, if using the Codex route.
 
 Download the ZIP and matching checksum identified in the distribution instructions. Verify the checksum, then extract into a new directory. Standalone use does not require Codex, Node.js or Git.
+
+The supported confined Codex Skill launcher is macOS-only. New paths on Windows/Linux and independent parent Codex shells are not security-certified. Review this candidate in a new extraction directory; keep the previous installation and back up saved data.
 
 ## Use through Codex Skills
 
@@ -36,7 +58,7 @@ In the marketplace root's `.agents/plugins/marketplace.json`, set `plugins[].sou
 codex plugin marketplace add <absolute-marketplace-root>
 ```
 
-In the desktop Plugins screen, select the local source and install and enable Chombo. Confirm that Chombo v0.5.2 is installed and its ten Skills are enabled.
+In the desktop Plugins screen, select the local source and install and enable Chombo. Confirm that Chombo v0.5.3 is installed and its ten Skills are enabled.
 
 Official installation instructions: https://developers.openai.com/plugins/build/plugins#install-a-local-plugin-manually
 
@@ -109,13 +131,13 @@ Use the browser screen to start a game, save or restore a checkpoint, open Repla
 
 BYOK lets you try an external AI provider with your own API key. This is a demo with limited answers, not a general-purpose chat assistant. Knowledge questions currently cover shanten, ukeire and shape-only tenpai. Position questions use the analysis and information available to your seat.
 
-Broader conversation is planned for v0.5.3 or later. A successful connection check does not mean every kind of question is supported.
+The screen is labeled “会話Beta”. This candidate keeps the default limited BYOK path; the broader grounded conversation preview is not generally enabled. A successful connection check does not mean every kind of question is supported.
 
 OpenAI, Anthropic and Gemini connections are optional. Basic features and the existing Codex route require no additional Chombo API key.
 
 Enter a provider key in the local settings screen. The Runtime holds it in memory for the browser session; it is not saved to disk or browser storage. Deletion, expiry or a Runtime restart invalidates it.
 
-Preview the external payload and approve every send. Retrying requires new permission. The key owner pays the provider's API charges. Model access and billing must be checked separately from a ChatGPT subscription.
+In the v0.5.3 conversation UI, Send authorizes that question once and Resend authorizes one new attempt, without an additional confirmation screen. Connection tests in settings still show a payload preview and require approval; denial sends nothing. Reloading history never sends a pending question automatically. The key owner pays the provider's API charges. Model access and billing must be checked separately from a ChatGPT subscription.
 
 Successful live responses across all providers, response times and costs have not been verified. Check your provider account's model access and billing before use.
 
@@ -127,29 +149,15 @@ Successful live responses across all providers, response times and costs have no
 - Chombo is not intended to provide strong strategic advice.
 - The JPML rules use an existing snapshot. The official adopted-yaku page was unavailable, so those rules have not been checked for recent changes.
 
-## Known issues
+## Selected fixes in v0.5.3
 
-These issues may affect use. Some were reported on Windows or in command-line tools and may not occur in every environment.
-
-| Area | Issue and impact | Current workaround |
-|---|---|---|
-| Wait display in all-hands-visible Replay | Other players' visible hands are omitted from remaining-tile counts and exhausted-wait dimming (#277). | Check public tile locations separately; do not rely on the displayed counts when all hands are visible. |
-| Spectator match results | The result dialog may remain after selecting `閉じる` (Close) (#278). | Close the finished tab. Stop the Runtime separately. |
-| Replay position slider | One left/right arrow key press may advance two events (#275). | Use `戻る` (Previous) / `進む` (Next) for one-event movement. |
-| Multiple-option chi in single-hand play | A partially selected call may be cleared, making completion difficult (#269). | No reliable workaround is confirmed for that screen. Stop the game if selection cannot be completed. |
-
-<details>
-<summary>Additional issues when using command-line tools</summary>
-
-| Area | Issue and impact | Current workaround |
-|---|---|---|
-| Placement-condition CLI | Setting score bounds (`score_bounds`) can cause an error (#268). | Avoid calculations requiring those bounds. Omitting the bounds does not answer the same constrained question. |
-| Point-condition CLI | A rule reference (`rule_ref`) may be accepted even when its ruleset or version does not match (#273). | Check all reference fields against the selected profile before running. A successful response does not guarantee version agreement. |
-| Autonomous-generation CLI | Selecting a missing rules file (`--rule-ref`) causes an error (#272). | Check that the file exists and is readable. No record is produced on failure. |
-| Winning-qualification CLI | Passing `own_discards: null` causes an error (#270). | Supply the actual own discards as an array; use an empty array only if there are none. |
-| Highest-value scoring CLI | Mixing candidates with different honba compares honba-inclusive amounts and can lose the highest ordinary score or tied candidates (#267). | Do not compare candidates with different honba together. Occurrence in an actual same-position, same-honba game is not confirmed. |
-
-</details>
+- Replay now includes other players’ revealed hands when displaying remaining wait tiles in all-hands-visible mode, and dims exhausted waits correctly (#277).
+- Closing spectator match results now dismisses the dialog (#278). Replay slider arrow keys move one event per press (#275).
+- Multiple-option chi selections are retained across periodic screen updates (#269).
+- Placement-condition calculations handle score bounds correctly (#268), and point-condition requests reject mismatched ruleset IDs and versions (#273).
+- Command-line tools handle missing rules files and invalid own-discard input without an unhandled error (#272, #270).
+- Highest-value scoring compares ordinary scores before honba and retains tied candidates (#267).
+- Conversation handling was corrected for selected definitions, numerical explanations and follow-up context. The interface is labelled **会話Beta**, retains follow-up questions and hides visible evidence details while answer checks remain in place.
 
 Issue numbers refer to the development repository. Include the number in a support request even if you cannot access that repository.
 

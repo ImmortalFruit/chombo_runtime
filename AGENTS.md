@@ -21,10 +21,10 @@ macOSのpathをWindowsへ流用したり、別のsystem Pythonへ黙って切り
 
 1. 会話の既定言語は日本語（`ja-JP`）とする。
 2. 説明前に関連する `concept_id` が存在し、`QUALIFIED` であることを確認する。
-   選択したPythonで `-B -m engine.knowledge_cli --list --document concepts/<name>.json` を実行し、
-   必要なIDだけ `-B -m engine.knowledge_cli --concept <concept_id>` で順次参照する。
+   選択したPythonで `-I -B engine/cli_launcher.py knowledge --list --document concepts/<name>.json` を実行し、
+   必要なIDだけ `-I -B engine/cli_launcher.py knowledge --concept <concept_id>` で順次参照する。
    返された資格・論理パス・摘要・来歴と依存IDを確認し、依存も必要に応じて同じ入口から読む。
-   教材は `-B -m engine.knowledge_cli --lesson <lesson_id>` を使用する。
+   教材は `-I -B engine/cli_launcher.py knowledge --lesson <lesson_id>` を使用する。
    入口が停止した場合に別の原稿やモデル記憶で補完しない。追加キー・ネット接続は不要。
 3. Skillは宣言された用途にだけ使用する。説明とSkill実行を区別する。
 4. 知識が存在しない、または資格未確認なら、Chomboはまだ学習していないと伝える。モデルの一般知識で補完しない。
@@ -66,3 +66,35 @@ Chomboは、資格済みprofileに基づく流し満貫・途中流局、特殊�
 Codexでは追加の `report-chombo-bug` Skillで報告文を整理し、送信内容・送信先の確認後に
 接続済みGitHub／メール機能を使う。この報告SkillにPythonは不要。
 エラーだけを根拠に自動送信せず、GitHubからメールへの自動転送も行わない。
+
+## 隔離Skill launcher
+
+Chombo利用の麻雀Skillと知識参照は`<workspace-python> -I -B engine/cli_launcher.py <固定command> ...`を使う。macOS以外、起動失敗、未対応のdirectory grantでは停止し、直接script／moduleや汎用shellへ迂回しない。入力fileは`@select`からnative pickerで1つずつ取得し、任意pathを権限へ変換しない。生成物とloopback portはlauncherが割り当てる。親Codexの汎用shell全体はこのlauncherの強制対象外であり、独立shellを053適合hostと認定しない。
+
+承認済み知識の出典を保つためSkill本文の旧コマンド例は保持するが、実行時は本節を優先して次の固定commandへ置き換える。file引数はpathではなく`@select`、出力先・port指定は除く。公式規則の選択は`--rule-alias`または`--rule-ref @select`を維持する。`--rule-store`によるdirectory grantは未対応として拒否し、公式版へ自動変更しない。
+
+| Skill／入口 | launcher command |
+|---|---|
+| analyze-hand-completion | analyze-hand |
+| calculate-mahjong-score | calculate-score |
+| calculate-rank-conditions | calculate-conditions |
+| render-hand | render-hand |
+| generate-autonomous-hand | generate-hand |
+| quick-game | quick-game |
+| hanchan-session | hanchan-session |
+| configured-match-session | configured-match-session |
+| replay-mahjong-hand／半荘Replay | replay-hand／replay-match |
+| 知識・教材参照 | knowledge |
+
+Replayは利用者が選択した1ファイルを使い、評価用牌譜の明示許可と観測範囲の指定を維持する。返されたREADYのURLを使い、旧例の固定portや保存先を推測しない。`report-chombo-bug`は既存の確認付きconnector経路を維持し、launcherに任意送信機能を追加しない。
+
+## 役満確定時の呼び出し順
+
+和了資格Skillを選ぶ前に、選択profileの資格済み役満Conceptを確認する。
+取得方法などを訂正された追質問では訂正後の条件で分岐を選び直す。
+`game.hand.yaku.yakuman.role`／`conditions` に基づき特定役満が成立する枝は、
+一般役を判定する `analyze-hand-completion` の和了資格呼び出しを省略する。
+一般役結果を捨てる目的でも再実行しない。待ち・分解が別途必要なら、
+和了資格引数を付けない形解析だけを使う。条件不足は確認し、一般役結果から
+役満の不成立を推定しない。資格済み知識による説明とEngineの実行結果を区別し、
+一般役CLIで役満を検証済みとは述べない。

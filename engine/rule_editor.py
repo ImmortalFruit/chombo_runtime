@@ -6,6 +6,7 @@ approved profile catalog and sends all writes and confirmation through DraftStor
 from __future__ import annotations
 
 from engine.knowledge_store import concept_document
+from engine.conversation_profile_assets import installed_profile
 
 import copy
 import json
@@ -16,6 +17,32 @@ from typing import Any
 from uuid import uuid4
 
 from engine.rule_drafts import DraftStore, RuleProfileError, canonical, new_draft
+
+
+def _editor_registry(profiles):
+    """Read fixed installed labels/selectors; document paths grant no file access."""
+    try:
+        document=installed_profile('registry.v1.json')
+        if (type(document) is not dict or type(document.get('schema_version')) is not int
+                or document['schema_version']!=1 or set(document)!={'schema_version','profiles'}):raise ValueError()
+        entries=document['profiles']
+        if type(entries) is not list or not 1<=len(entries)<=64:raise ValueError()
+        seen=set();aliases=set()
+        for entry in entries:
+            if (type(entry) is not dict or set(entry)!={'ruleset_id','ruleset_version','profile_id','path','aliases'}
+                    or any(type(entry[key]) is not str or not 1<=len(entry[key])<=256
+                           for key in ('ruleset_id','ruleset_version','profile_id','path'))
+                    or type(entry['aliases']) is not list or not 1<=len(entry['aliases'])<=64
+                    or any(type(alias) is not str or not 1<=len(alias)<=256 for alias in entry['aliases'])
+                    or len(set(entry['aliases']))!=len(entry['aliases'])
+                    or entry['profile_id'] in seen or aliases.intersection(entry['aliases'])):raise ValueError()
+            seen.add(entry['profile_id']);aliases.update(entry['aliases'])
+        required={profile['profile_id'] for _,profile in profiles}
+        if not required.issubset(seen):raise ValueError()
+        return {'profiles':[{'profile_id':entry['profile_id'],'aliases':list(entry['aliases'])}
+                            for entry in entries if entry['profile_id'] in required]}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        raise RuleProfileError('REVIEW_REQUIRED',{'reason':'EDITOR_REGISTRY_UNAVAILABLE'}) from None
 
 
 CATEGORIES = (
@@ -480,9 +507,7 @@ class RuleEditorSession:
         result = self.store.validator.validate(self.draft, self.store.lookup)
         resolved = result.get("resolved_preview") or {"dimensions": {}}
         _, _, required, _, profiles, _ = self.store.validator.catalogs()
-        registry = json.loads(
-            (Path(__file__).with_name("profiles") / "registry.v1.json").read_text(encoding="utf-8")
-        )
+        registry = _editor_registry(profiles)
         display_names = {
             item["profile_id"]: item.get("aliases", [item["profile_id"]])[-1]
             for item in registry["profiles"]
@@ -541,9 +566,7 @@ class RuleEditorSession:
 def rule_management_model(store: DraftStore) -> dict:
     """List official, Draft, and confirmed rules with honest route availability."""
     approval, _, _, _, profiles, _ = store.validator.catalogs()
-    registry = json.loads(
-        (Path(__file__).with_name("profiles") / "registry.v1.json").read_text(encoding="utf-8")
-    )
+    registry = _editor_registry(profiles)
     display_names = {
         item["profile_id"]: item.get("aliases", [item["profile_id"]])[-1]
         for item in registry["profiles"]

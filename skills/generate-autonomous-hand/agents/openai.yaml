@@ -1,4 +1,4 @@
 interface:
   display_name: "Chomboの自動対局"
   short_description: "Chombo四家で一局を自動進行し、牌譜を保存"
-  default_prompt: "$generate-autonomous-hand で、使用する規則を確認してChombo四家の一局を生成してください。"
+  default_prompt: "$generate-autonomous-hand で、使用する規則を確認してChombo四家の一局を生成してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py generate-hand を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

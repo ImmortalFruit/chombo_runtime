@@ -8,6 +8,7 @@ from functools import lru_cache
 from types import MappingProxyType
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import zlib
 
@@ -17,7 +18,14 @@ MAX_PACK = 16 * 1024 * 1024
 MAX_RAW = 32 * 1024 * 1024
 MAX_ENTRY = 4 * 1024 * 1024
 MAX_ENTRIES = 1024
+MAX_MANIFEST = 4 * 1024 * 1024
 KEY = hashlib.sha256(b"Chombo reversible knowledge packaging v1").digest()
+PUBLIC_SKILL_IDS = ('render-hand', 'analyze-hand-completion', 'calculate-mahjong-score',
+                    'quick-game', 'hanchan-session', 'configured-match-session',
+                    'generate-autonomous-hand', 'replay-mahjong-hand',
+                    'calculate-rank-conditions', 'report-chombo-bug')
+PUBLIC_SOURCE_PATHS = frozenset({'engine/conversation-evidence-manifest.json', 'distribution/README.md',
+                               *(f'skills/{name}/SKILL.md' for name in PUBLIC_SKILL_IDS)})
 
 
 class KnowledgeStoreError(ValueError):
@@ -33,7 +41,8 @@ def _path(value):
             or any(p in ("", ".", "..") for p in value.split("/"))):
         raise KnowledgeStoreError()
     if not (value.startswith("concepts/") or value.startswith("learning/")
-            or value.startswith("docs/learning/") or value == "engine/dialogue-knowledge-manifest.json"):
+            or value.startswith("docs/learning/") or value == "engine/dialogue-knowledge-manifest.json"
+            or value in PUBLIC_SOURCE_PATHS):
         raise KnowledgeStoreError()
     return value
 
@@ -122,19 +131,22 @@ def _validated_pack(packed):
 class KnowledgeStore:
     def __init__(self, root):
         self.root = Path(root)
-        path = self.root / PACK_PATH
+        self.files = None
+        if os.name == 'posix':
+            from engine.knowledge_files import KnowledgeFiles
+            try:self.files = KnowledgeFiles(root, self._allowed_file)
+            except (OSError, ValueError):raise KnowledgeStoreError() from None
         # A missing or broken bundle must never start reading a developer manuscript.
-        bundled = path.exists() or path.is_symlink() or (self.root / "release-manifest.json").exists()
+        try:bundled = self._exists(PACK_PATH) or self._exists('release-manifest.json')
+        except (OSError, ValueError):raise KnowledgeStoreError() from None
         self.entries = None
+        self.packed = self.manifest = None
         if bundled:
             try:
-                if path.is_symlink() or path.stat().st_size > MAX_PACK:
-                    raise KnowledgeStoreError()
-                with path.open("rb") as stream:
-                    packed = stream.read(MAX_PACK + 1)
-                manifest_path = self.root / "release-manifest.json"
-                if manifest_path.exists():
-                    manifest = _json(manifest_path.read_bytes())
+                packed = self._read_file(PACK_PATH, MAX_PACK)
+                if self._exists('release-manifest.json'):
+                    self.manifest = self._read_file('release-manifest.json', MAX_MANIFEST)
+                    manifest = _json(self.manifest)
                     if manifest.get("knowledge_pack") != {"path": PACK_PATH, "format_version": 1}:
                         raise KnowledgeStoreError()
                     items = [item for item in manifest["files"] if item["path"] == PACK_PATH]
@@ -142,24 +154,71 @@ class KnowledgeStore:
                             or items[0]["sha256"] != hashlib.sha256(packed).hexdigest()):
                         raise KnowledgeStoreError()
                 self.entries = _validated_pack(packed)
+                self.packed = packed
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 raise KnowledgeStoreError() from None
 
+    @staticmethod
+    def _allowed_file(path):
+        if path not in (PACK_PATH, 'release-manifest.json'):_path(path)
+
+    def _exists(self, path):
+        if self.files is not None:return self.files.exists(path)
+        target = self.root/path
+        return target.exists() or target.is_symlink()
+
+    def _read_file(self, path, maximum):
+        self._allowed_file(path)
+        if self.files is not None:return self.files.read(path, maximum)
+        # Legacy non-POSIX access remains outside this POSIX certification.
+        target = self.root/path
+        if target.is_symlink() or target.stat().st_size > maximum:raise KnowledgeStoreError()
+        with target.open('rb') as stream:raw = stream.read(maximum+1)
+        if len(raw)>maximum:raise KnowledgeStoreError()
+        return raw
+
+    def _bundle_alive(self):
+        if self.files is None:return
+        if self._read_file(PACK_PATH,MAX_PACK)!=self.packed:raise KnowledgeStoreError()
+        current = self._read_file('release-manifest.json',MAX_MANIFEST) if self._exists('release-manifest.json') else None
+        if current!=self.manifest:raise KnowledgeStoreError()
+
+    def _source_alive(self):
+        if self.files is not None and (self._exists(PACK_PATH) or self._exists('release-manifest.json')):
+            raise KnowledgeStoreError()
+
+    def close(self):
+        if self.files is not None:self.files.close()
+
     def paths(self, prefix=""):
+        try:return self._paths(prefix)
+        except (OSError, ValueError):raise KnowledgeStoreError('KNOWLEDGE_LIST_UNAVAILABLE') from None
+
+    def _paths(self, prefix):
         if self.entries is not None:
+            self._bundle_alive()
             return tuple(sorted(p for p in self.entries if p.startswith(prefix)))
         if prefix == "concepts/":
+            self._source_alive()
+            if self.files is not None:return self.files.concepts(MAX_ENTRIES)
             return tuple("concepts/" + p.name for p in sorted((self.root / "concepts").glob("*.json")))
         raise KnowledgeStoreError("KNOWLEDGE_LIST_UNAVAILABLE")
 
     def read_bytes(self, path):
         path = _path(path)
+        try:return self._read_bytes(path)
+        except KnowledgeStoreError:raise
+        except (OSError, ValueError):raise KnowledgeStoreError() from None
+
+    def _read_bytes(self, path):
         if self.entries is not None:
+            self._bundle_alive()
             try:
                 return self.entries[path]
             except KeyError:
                 raise KnowledgeStoreError("KNOWLEDGE_ENTRY_MISSING") from None
-        return (self.root / path).read_bytes()
+        self._source_alive()
+        return self._read_file(path,MAX_ENTRY)
 
     def read_json(self, path):
         return _json(self.read_bytes(path))
@@ -173,16 +232,41 @@ class KnowledgeStore:
 
 
 def concept_document(concepts_dir, filename):
+    if Path(concepts_dir).name != 'concepts':
+        return _json(_direct_concepts(concepts_dir,filename)[0][1])
     store = KnowledgeStore(Path(concepts_dir).parent)
-    if store.entries is None:
-        _path("concepts/" + filename)
-        return _json((Path(concepts_dir) / filename).read_bytes())
     return store.read_json("concepts/" + filename)
 
 
 def concept_documents(concepts_dir):
+    if Path(concepts_dir).name != 'concepts':
+        return tuple((path,_json(raw)) for path,raw in _direct_concepts(concepts_dir))
     store = KnowledgeStore(Path(concepts_dir).parent)
-    if store.entries is None:
-        return tuple(("concepts/" + p.name, _json(p.read_bytes()))
-                     for p in sorted(Path(concepts_dir).glob("*.json")))
     return store.concept_documents()
+
+
+def _direct_concepts(directory, filename=None):
+    """An explicitly supplied standalone concept directory grants no parent read."""
+    def allowed(name):
+        _path('concepts/'+name)
+        if '/' in name or not name.endswith('.json'):raise KnowledgeStoreError()
+    if filename is not None:allowed(filename)
+    try:
+        if os.name=='posix':
+            from engine.knowledge_files import KnowledgeFiles
+            files=KnowledgeFiles(directory,allowed,root_names=None)
+            try:
+                names=(filename,) if filename is not None else tuple(path.split('/')[1] for path in files.concepts(MAX_ENTRIES,at_root=True))
+                return tuple(('concepts/'+name,files.read(name,MAX_ENTRY)) for name in names)
+            finally:files.close()
+        names=(filename,) if filename is not None else tuple(p.name for p in sorted(Path(directory).glob('*.json')))
+        if len(names)>MAX_ENTRIES:raise KnowledgeStoreError()
+        result=[]
+        for name in names:
+            allowed(name);path=Path(directory)/name
+            if path.is_symlink() or path.stat().st_size>MAX_ENTRY:raise KnowledgeStoreError()
+            with path.open('rb') as stream:raw=stream.read(MAX_ENTRY+1)
+            if len(raw)>MAX_ENTRY:raise KnowledgeStoreError()
+            result.append(('concepts/'+name,raw))
+        return tuple(result)
+    except (OSError,ValueError):raise KnowledgeStoreError() from None

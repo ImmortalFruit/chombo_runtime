@@ -70,12 +70,12 @@
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.seat_wind_assignment": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.exceptional": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.exceptional": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.extension": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.final_deposit_resolution": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4",
         "game.match.points.raw": "sha256:4be2a38525aea0c71957f540f2c9af5260e6fcc9d237be314364d5c30cb8435f",
         "game.match.points.return": "sha256:4be2a38525aea0c71957f540f2c9af5260e6fcc9d237be314364d5c30cb8435f",
@@ -131,11 +131,11 @@
         "ruleset.jpml.candidate.transition_honba": "sha256:740ce93c45c620b5b45cdc6a5734e925f714221164de4be5bd19fd42c51863fc",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
         "ruleset.jpml.candidate.match_end_bankruptcy": "sha256:740ce93c45c620b5b45cdc6a5734e925f714221164de4be5bd19fd42c51863fc",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -178,10 +178,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -224,10 +224,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -270,10 +270,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -316,10 +316,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -362,10 +362,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -408,10 +408,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -454,10 +454,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     },
@@ -508,10 +508,10 @@
         "game.hand.transition.honba": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
         "game.hand.transition.state_carryover": "sha256:008301dfd4294e34a266708ddb502e0f9062e36b1815aa9c0b7439d3a0e17ac4",
         "game.hand.transition.round": "sha256:b50b9adbab4331b457d15c2b2a670c3a622475dfd4eb1115d12599c0fc160ff3",
-        "game.match.end.scheduled": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.end.scheduled": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.end.special.bankruptcy": "sha256:3be1b00e6097c47c44c37511c8b9df1b417e58c229527f62b9ad99bacf167234",
-        "game.match.extension": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
-        "game.match.end.final_deposit": "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c",
+        "game.match.extension": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+        "game.match.end.final_deposit": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
         "game.match.final_points.rank": "sha256:4dab474dc9dfebc33c78f2147a18cb2ee0a55e3f7da318ecd166ce7d9cdcded4"
       }
     }

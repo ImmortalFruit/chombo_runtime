@@ -21,6 +21,7 @@ from engine.agent_policy import POLICY_ID, VerificationStrategy
 from engine.game_state import GameState, RiichiState, SEATS, Seat
 from engine.hand_log import HandEndReason, HandEvent, HandEventKind, HandLog, HandResult, Participant
 from engine.hand_orchestrator import (
+    _action_concept_id,
     _action_data,
     _discard_metrics,
     _event,
@@ -517,7 +518,7 @@ class InteractiveHandSession:
                     cause=self.last_event.event_id,
                     public={**_action_data(action), **public_delta},
                     authoritative=authoritative_delta,
-                    concepts=(f"game.hand.tile_flow.{action.kind.value}",),
+                    concepts=(_action_concept_id(action),),
                 )
                 if action.kind in {ActionKind.DISCARD, ActionKind.RIICHI}:
                     wait_update_seat = action.actor

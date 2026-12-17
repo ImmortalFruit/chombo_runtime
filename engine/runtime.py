@@ -21,10 +21,11 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from engine.application_schema import CONTRACT_VERSION, CONTRACT_VERSIONS
 from engine.runtime_schema import openapi_document
-from engine.runtime_config import resolve, ConfigError
+from engine.runtime_config import resolve, ConfigError, startup_path
 from engine.runtime_storage import RuntimeStorage, RequestLedger, ArtifactStore, SafeLog, StorageError, build_metadata, private_directory
+from engine.security_ports import FileScope, SecurityFailure
 
-APP_VERSION = "0.5.2"
+APP_VERSION = "0.5.3"
 
 
 class RuntimeErrorCode(Exception):
@@ -35,6 +36,9 @@ class RuntimeErrorCode(Exception):
 
 class RuntimeHTTPServer(ThreadingHTTPServer):
     """Keep the loopback listener exclusive on Winsock as well as POSIX."""
+    # Browser asset loads and API polls can burst before the accept loop runs.
+    request_queue_size = 128
+
     allow_reuse_port = False
 
     def server_bind(self):
@@ -56,36 +60,74 @@ class WriterLock:
     """A persistent lock inode; never unlink it while another process can open it."""
     def __init__(self, path):
         self.path, self.file = Path(path), None
+        self.scope = None
 
     def acquire(self):
-        descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
-        self.file = os.fdopen(descriptor, "r+b", buffering=0)
+        if self.file is not None:
+            raise RuntimeErrorCode("DATA_DIR_IN_USE", 3)
         try:
-            if os.name == "nt":
-                import msvcrt
-                # Windows permits byte-range locks beyond EOF. Do not write
-                # into another writer's locked byte while probing ownership.
-                self.file.seek(0)
-                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+            if self.path.name != 'writer.lock':
+                raise SecurityFailure()
+            if os.name == 'posix':
+                root = self.path.parent.absolute()
+                # Resolve only fixed OS-owned macOS aliases, never the caller's
+                # remaining path. FileScope rejects symlinks in those components.
+                if sys.platform == 'darwin':
+                    for alias in (Path('/var'), Path('/tmp')):
+                        if root.is_relative_to(alias):
+                            root = alias.resolve() / root.relative_to(alias)
+                            break
+                self.scope = FileScope(root, allowed_names={'writer.lock'})
+                descriptor = self.scope.lock_handle('writer.lock')
             else:
-                import fcntl
-                fcntl.flock(self.file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            self.file.close()
-            self.file = None
-            if error.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
-                raise RuntimeErrorCode("DATA_DIR_IN_USE", 3) from error
+                descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                self.file = os.fdopen(descriptor, "r+b", buffering=0)
+            except BaseException:
+                os.close(descriptor)
+                raise
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    # Byte-range locks may extend beyond EOF; leave bytes intact.
+                    self.file.seek(0)
+                    msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as error:
+                self.file.close()
+                self.file = None
+                if error.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise RuntimeErrorCode("DATA_DIR_IN_USE", 3) from error
+                raise
+            if self.scope is not None:
+                self.scope.verify_handle('writer.lock', self.file.fileno())
+        except SecurityFailure as error:
+            self.close()
+            if error.code == 'LOCK_CREATION_RACED':
+                raise RuntimeErrorCode('DATA_DIR_IN_USE', 3) from None
+            raise RuntimeErrorCode('STORAGE_UNAVAILABLE', 5) from None
+        except BaseException:
+            self.close()
             raise
         return self
 
     def close(self):
-        if self.file:
-            if os.name == "nt":
-                import msvcrt
-                self.file.seek(0)
-                msvcrt.locking(self.file.fileno(), msvcrt.LK_UNLCK, 1)
-            self.file.close()
-            self.file = None
+        stream, self.file = self.file, None
+        try:
+            if stream is not None:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+                        stream.seek(0)
+                        msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+                finally:
+                    stream.close()
+        finally:
+            if self.scope is not None:
+                self.scope.close()
+                self.scope = None
 
 
 def atomic_private_json(path, value):
@@ -120,10 +162,13 @@ class Runtime:
         self.stop_started = None
         self.exit_code = 0
         self.active_handlers = 0
-        self.data_dir = Path(data_dir).resolve()
+        self.data_dir = startup_path(data_dir)
         assets = self.config["assets_dir"]
-        if self.data_dir == assets or assets in self.data_dir.parents:
-            raise RuntimeErrorCode("CONFIG_INVALID", 2)
+        from engine.security_ports import storage_roots, SecurityFailure
+        try:
+            storage_roots(assets, self.data_dir, self.config['log_dir'])
+        except SecurityFailure:
+            raise RuntimeErrorCode("CONFIG_INVALID", 2) from None
         self.run_dir = self.data_dir / "run"
         self.port = port
         self.instance_id = secrets.token_hex(16)
@@ -132,6 +177,8 @@ class Runtime:
         self.server = None
         self.writer = None
         self.published = False
+        self.root_scope=None
+        self.metadata_port=None
         self.guard = threading.Lock()
         self.stopping = threading.Event()
         self.signal_stop = False
@@ -146,10 +193,15 @@ class Runtime:
     def start(self):
         try:
             metadata = build_metadata(self.config["assets_dir"])
-            private_directory(self.data_dir)
-            if self.run_dir.is_symlink():
-                raise RuntimeErrorCode("STORAGE_UNAVAILABLE")
-            private_directory(self.run_dir)
+            if os.name=='posix':
+                self.root_scope=FileScope.private_root(self.data_dir)
+                run_scope=self.root_scope.child('run',create=True,allowed_names={'instance.json'})
+                from engine.runtime_metadata import RuntimeMetadata
+                self.metadata_port=RuntimeMetadata(self.run_dir,scope=run_scope)
+            else:
+                private_directory(self.data_dir)
+                if self.run_dir.is_symlink():raise RuntimeErrorCode('STORAGE_UNAVAILABLE')
+                private_directory(self.run_dir)
             if (self.run_dir / "writer.lock").is_symlink():
                 raise RuntimeErrorCode("STORAGE_UNAVAILABLE")
             self.writer = WriterLock(self.run_dir / "writer.lock").acquire()
@@ -201,8 +253,8 @@ class Runtime:
 
                 def do_POST(self):
                     self.close_connection = True
-                    origin = self.headers.get("Origin")
-                    if not self.trusted_host() or (origin is not None and origin != runtime.url.rstrip("/")):
+                    origins = self.headers.get_all("Origin")
+                    if not self.trusted_host() or (origins is not None and origins != [runtime.url.rstrip("/")]):
                         return self.send_json(403, {"code": "ORIGIN_REJECTED"})
                     if self.path != "/api/v1/control/stop":
                         if runtime.state != "READY":
@@ -265,9 +317,11 @@ class Runtime:
             self.server.daemon_threads = False
             self.port = self.server.server_address[1]
             self.url = f"http://127.0.0.1:{self.port}/"
-            atomic_private_json(self.run_dir / "instance.json", {
+            instance_document={
                 "instance_id": self.instance_id, "port": self.port,
-                "pid": os.getpid(), "control_token": self.token})
+                "pid": os.getpid(), "control_token": self.token}
+            if self.metadata_port is not None:self.metadata_port.publish(instance_document)
+            else:atomic_private_json(self.run_dir / 'instance.json',instance_document)
             self.published = True
             with self.guard:
                 self.state = "READY"
@@ -278,6 +332,7 @@ class Runtime:
         except Exception as error:
             self.state = "FAILED"
             self.close()
+            if isinstance(error,SecurityFailure):raise RuntimeErrorCode('STORAGE_UNAVAILABLE',5) from None
             if isinstance(error, StorageError):
                 raise RuntimeErrorCode(error.code, 4 if error.code == "BUILD_METADATA_UNAVAILABLE" else 5) from error
             if isinstance(error, RuntimeErrorCode):
@@ -302,6 +357,13 @@ class Runtime:
                 self.stop_started = time.monotonic()
             self.stopping.set()
             if hasattr(self, 'services'):
+                self.services.education_explanation_dispatch.close()
+                self.services.search_grounding_dispatch.close()
+                self.services.conversation_search_dispatch.close()
+                self.services.search_dispatch.close()
+                self.services.conversation_dispatch.close()
+                self.services.conversation_plans.close()
+                self.services.education.close()
                 self.services.byok.close()
             if hasattr(self, "credentials"):
                 self.credentials.close()
@@ -328,7 +390,16 @@ class Runtime:
 
     def close(self):
         if hasattr(self, 'services'):
+            self.services.education_explanation_dispatch.close()
+            self.services.search_grounding_dispatch.close()
+            self.services.conversation_search_dispatch.close()
+            self.services.search_dispatch.close()
+            self.services.conversation_dispatch.close()
+            self.services.conversation_plans.close()
+            self.services.education.close()
             self.services.byok.close()
+        if getattr(self,'knowledge_source_scope',None) is not None:
+            self.knowledge_source_scope.close();self.knowledge_source_scope=None
         if hasattr(self, "credentials"):
             self.credentials.close()
         if self.server:
@@ -336,6 +407,12 @@ class Runtime:
             if self.stop_started is not None and time.monotonic() - self.stop_started > self.shutdown_timeout_seconds:
                 self.exit_code = 6
             self.server = None
+        if hasattr(self, 'artifacts'):
+            self.artifacts.close()
+        if hasattr(self, 'ledger'):
+            self.ledger.close()
+        if self.storage:
+            self.storage.close()
         if self.log:
             self.log.event("RUNTIME_FAILED" if self.state == "FAILED" else "RUNTIME_STOPPED")
             self.log.close()
@@ -343,19 +420,22 @@ class Runtime:
         if self.writer:
             path = self.run_dir / "instance.json"
             try:
-                if self.published and json.loads(path.read_text())["instance_id"] == self.instance_id:
-                    path.unlink()
+                if self.published:
+                    if self.metadata_port is not None:self.metadata_port.remove_owned(self.instance_id)
+                    elif json.loads(path.read_text())["instance_id"] == self.instance_id:path.unlink()
             except (FileNotFoundError, ValueError, KeyError, TypeError):
                 pass
             finally:
                 self.writer.close()
                 self.writer = None
+        if self.metadata_port is not None:self.metadata_port.close();self.metadata_port=None
+        if self.root_scope is not None:self.root_scope.close();self.root_scope=None
         if self.state != "FAILED":
             self.state = "STOPPED"
 
 
 def discover(data_dir):
-    run = Path(data_dir).resolve() / "run"
+    run = startup_path(data_dir) / "run"
     if not (run / "writer.lock").is_file():
         raise RuntimeErrorCode("RUNTIME_NOT_RUNNING", 3)
     probe = WriterLock(run / "writer.lock")
@@ -368,6 +448,11 @@ def discover(data_dir):
         probe.close()
         raise RuntimeErrorCode("RUNTIME_NOT_RUNNING", 3)
     try:
+        if os.name=='posix':
+            from engine.runtime_metadata import RuntimeMetadata
+            port=RuntimeMetadata(run)
+            try:return port.read()
+            finally:port.close()
         info = json.loads((run / "instance.json").read_text())
         if (type(info["port"]) is not int or not 1 <= info["port"] <= 65535 or
                 not isinstance(info["instance_id"], str) or not isinstance(info["control_token"], str)):

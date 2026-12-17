@@ -1,4 +1,4 @@
 interface:
   display_name: "Chomboの条件指定対局"
   short_description: "局・本場・供託・持ち点を指定して検証用の半荘を開始"
-  default_prompt: "$configured-match-session で、使用する規則と開始条件を確認して半荘を開始してください。"
+  default_prompt: "$configured-match-session で、使用する規則と開始条件を確認して半荘を開始してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py configured-match-session を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

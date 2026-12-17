@@ -6,6 +6,7 @@ Cartesian product of their individual values. No domain knowledge is created her
 from __future__ import annotations
 
 from engine.knowledge_store import KnowledgeStore
+from engine.rule_catalog_assets import CatalogAssets,CatalogAssetError,APPROVAL,CAPABILITY,SCOPE as CATALOG_SCOPE
 
 import copy
 import hashlib
@@ -13,6 +14,7 @@ import json
 import math
 import re
 import sqlite3
+import os
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +31,14 @@ VALIDATOR_VERSION = '1.0.0'
 MAX_BYTES = 1024 * 1024
 MAX_DEPTH = 32
 MAX_ANCESTORS = 32
+DRAFT_SCHEMA='''
+    CREATE TABLE IF NOT EXISTS drafts (
+        id TEXT NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL,
+        PRIMARY KEY(id, revision));
+    CREATE TABLE IF NOT EXISTS confirmed (
+        id TEXT NOT NULL, version INTEGER NOT NULL, request TEXT NOT NULL UNIQUE,
+        payload TEXT NOT NULL, PRIMARY KEY(id, version));
+'''
 DRAFT_FIELDS = set('schema_version draft_id revision custom_ruleset_id display_name scope_id base_ref overrides provenance created_at updated_at'.split())
 CONFIRMED_FIELDS = set('schema_version custom_ruleset_id version profile_id scope_id source_draft base_ref dimensions lineage validation_ref snapshot_id confirmed_at'.split())
 REF_FIELDS = set('kind ruleset_id ruleset_version profile_id snapshot_id'.split())
@@ -223,18 +233,29 @@ def _shape(value, exemplar):
 class DraftValidator:
     def __init__(self, root=ROOT):
         self.root = Path(root)
+        try:self.catalog_assets=CatalogAssets(root)
+        except CatalogAssetError:fail('MALFORMED_DRAFT',reason='CATALOG_ASSET_UNAVAILABLE')
+
+    def close(self):self.catalog_assets.close()
 
     def catalogs(self):
         """Reload authoritative evidence on every operation; saved labels grant nothing."""
-        directory = self.root / 'engine/profiles'
-        approval = strict_json((directory / 'custom_rule_approval.v1.json').read_bytes())
-        capability = strict_json((directory / 'custom_rule_capability.v1.json').read_bytes())
+        assets=self.catalog_assets
+        try:
+            approval = strict_json(assets.read(APPROVAL))
+            capability = strict_json(assets.read(CAPABILITY))
+        except CatalogAssetError:fail('MALFORMED_DRAFT',reason='CATALOG_ASSET_UNAVAILABLE')
         if (approval.get('schema_version') != 1 or approval.get('scope_id') != SCOPE
                 or approval.get('policy') != 'EXACT_COMPLETE_COMBINATION_ONLY'
                 or capability.get('schema_version') != 1
                 or capability.get('policy') != 'EXACT_TESTED_VALUES_ONLY'):
             fail('UNKNOWN_SCHEMA_VERSION', reason='CATALOG_CONTRACT')
-        required = load_complete_profile_scope(directory / 'four_player_east_south_complete_scope.v1.json')
+        try:
+            assets.check_code_paths(capability.get('implementation_files'))
+            profile_paths=assets.profile_paths(approval.get('profiles'))
+            scope_document=assets.document(CATALOG_SCOPE)
+        except CatalogAssetError:fail('MALFORMED_DRAFT',reason='CATALOG_ASSET_UNAVAILABLE')
+        required = load_complete_profile_scope(scope_document)
         concepts = {}
         store = KnowledgeStore(self.root)
         for path in store.concept_paths():
@@ -242,11 +263,9 @@ class DraftValidator:
             for item in doc.get('concepts', []):
                 concepts[item['concept_id']] = {'status': doc.get('status'), 'digest': digest(doc)}
         profiles = []
-        for entry in approval['profiles']:
-            path = (directory / entry['path']).resolve()
-            if path.parent != directory.resolve():
-                fail('MALFORMED_DRAFT', reason='CATALOG_PATH')
-            doc = strict_json(path.read_bytes())
+        for entry,path in zip(approval['profiles'],profile_paths):
+            try:doc = strict_json(assets.read(path))
+            except CatalogAssetError:fail('MALFORMED_DRAFT',reason='CATALOG_ASSET_UNAVAILABLE')
             actual = dict(kind='OFFICIAL', ruleset_id=doc['ruleset_id'],
                           ruleset_version=doc['ruleset_version'], profile_id=doc['profile_id'],
                           snapshot_id=_canonical_snapshot_id(doc))
@@ -255,8 +274,9 @@ class DraftValidator:
             if doc['scope_id'] != SCOPE or set(doc['dimensions']) != required:
                 fail('RULE_PROFILE_INCOMPLETE')
             profiles.append((entry, doc))
-        code_hashes = {path: hashlib.sha256((self.root / path).read_bytes()).hexdigest()
-                       for path in capability['implementation_files']}
+        try:code_hashes = {path: hashlib.sha256(assets.read(path)).hexdigest()
+                          for path in capability['implementation_files']}
+        except CatalogAssetError:fail('MALFORMED_DRAFT',reason='CATALOG_ASSET_UNAVAILABLE')
         return approval, capability, required, concepts, profiles, code_hashes
 
     def resolve(self, ref, lookup, profiles, seen=(), *, confirmed_root=False):
@@ -424,30 +444,40 @@ class DraftStore:
     """One SQLite transaction publishes version reservation, payload and index.
 
     The application supplies a managed directory, never a Draft-supplied path.
-    FULL synchronous rollback journals protect the last committed revision.
+    POSIX uses descriptor-scoped atomic SQLite snapshots; other hosts retain
+    their existing SQLite journal behavior without this port's certification.
     """
     def __init__(self, directory, validator=None):
-        self.validator = validator or DraftValidator()
-        self.directory = Path(directory).resolve()
+        self.owns_validator=validator is None
+        self.validator = DraftValidator() if validator is None else validator
+        if os.name=='posix':
+            from engine.sqlite_file_port import scoped_root
+            self.directory=scoped_root(directory)
+        else:self.directory=Path(directory).resolve()
         official = (self.validator.root / 'engine/profiles').resolve()
         if self.directory == official or official in self.directory.parents:
             fail('MALFORMED_DRAFT', reason='OFFICIAL_STORAGE_FORBIDDEN')
-        self.directory.mkdir(parents=True, exist_ok=True)
         self.database = self.directory / 'custom-rules.sqlite3'
-        if self.database.is_symlink():
-            fail('MALFORMED_DRAFT', reason='STORAGE_SYMLINK')
-        with self._connect() as connection:
-            connection.executescript('''
-                CREATE TABLE IF NOT EXISTS drafts (
-                    id TEXT NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL,
-                    PRIMARY KEY(id, revision));
-                CREATE TABLE IF NOT EXISTS confirmed (
-                    id TEXT NOT NULL, version INTEGER NOT NULL, request TEXT NOT NULL UNIQUE,
-                    payload TEXT NOT NULL, PRIMARY KEY(id, version));
-            ''')
+        self.file_port=None
+        if os.name=='posix':
+            from engine.sqlite_file_port import SqliteFilePort
+            from engine.security_ports import SecurityFailure
+            try:self.file_port=SqliteFilePort(self.directory,DRAFT_SCHEMA)
+            except SecurityFailure as error:fail('MALFORMED_DRAFT',reason=error.code)
+        else:
+            # Existing non-POSIX compatibility is not certified by this port.
+            self.directory.mkdir(parents=True, exist_ok=True)
+            if self.database.is_symlink():fail('MALFORMED_DRAFT',reason='STORAGE_SYMLINK')
+            with self._connect() as connection:connection.executescript(DRAFT_SCHEMA)
 
     @contextmanager
     def _connect(self):
+        if self.file_port is not None:
+            from engine.security_ports import SecurityFailure
+            try:
+                with self.file_port.connection() as connection:yield connection
+            except SecurityFailure as error:fail('MALFORMED_DRAFT',reason=error.code)
+            return
         connection = sqlite3.connect(self.database, timeout=30)
         try:
             connection.execute('PRAGMA synchronous=FULL')
@@ -455,6 +485,10 @@ class DraftStore:
                 yield connection
         finally:
             connection.close()
+
+    def close(self):
+        if self.file_port is not None:self.file_port.close()
+        if self.owns_validator:self.validator.close()
 
     def lookup(self, ref):
         validate_ref(ref)

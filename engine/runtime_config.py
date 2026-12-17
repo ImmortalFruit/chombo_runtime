@@ -4,6 +4,14 @@ import json
 import os
 import sys
 
+def startup_path(value):
+    """Normalize lexical paths and fixed macOS aliases, never caller symlinks."""
+    path=Path(os.path.abspath(value))
+    if sys.platform=='darwin':
+        for alias in (Path('/var'),Path('/tmp')):
+            if path.is_relative_to(alias):return alias.resolve()/path.relative_to(alias)
+    return path
+
 
 class ConfigError(ValueError):
     pass
@@ -18,10 +26,14 @@ def strict_object(pairs):
     return result
 
 
-def read_json(path):
+def parse_json(raw):
     def reject_constant(value):
         raise ConfigError('non-JSON constant')
-    return json.loads(Path(path).read_text(encoding='utf-8'), object_pairs_hook=strict_object, parse_constant=reject_constant)
+    return json.loads(raw, object_pairs_hook=strict_object, parse_constant=reject_constant)
+
+
+def read_json(path):
+    return parse_json(Path(path).read_text(encoding='utf-8'))
 
 
 def defaults(environ, platform, home):
@@ -50,7 +62,7 @@ def validate(key, value, origin):
     if key in PATHS:
         if not isinstance(value, str) or not value or '\x00' in value:
             raise ConfigError('invalid path')
-        return (origin / value).resolve()
+        return startup_path(origin / value)
     if key in ('port', 'shutdown_timeout_seconds'):
         limit = (0, 65535) if key == 'port' else (1, 300)
         if type(value) is not int or not limit[0] <= value <= limit[1]:
@@ -106,8 +118,10 @@ def resolve(cli, *, environ=None, cwd=None, platform=None, home=None):
     if 'data_dir' not in result:
         _, result['data_dir'] = defaults(env, platform or sys.platform, str(Path.home()) if home is None else home)
     result.setdefault('log_dir', result['data_dir'] / 'logs')
-    for key in ('data_dir', 'log_dir'):
-        if result[key] == result['assets_dir'] or result['assets_dir'] in result[key].parents:
-            raise ConfigError('writable path inside assets')
+    from engine.security_ports import storage_roots, SecurityFailure
+    try:
+        storage_roots(result['assets_dir'], result['data_dir'], result['log_dir'])
+    except SecurityFailure:
+        raise ConfigError('invalid writable root') from None
     result['config_source'] = source
     return result

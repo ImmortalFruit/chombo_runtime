@@ -1,4 +1,4 @@
 interface:
   display_name: "手牌解析"
   short_description: "向聴数・受け入れ・聴牌・待ちを手牌の形から解析"
-  default_prompt: "手牌をEngineで解析し、複合形ではすべての待ちと分解を列挙してください。13枚から点数を計算する場合は、先に全待ち・全分解を取得して後続の計算へ渡してください。立直後の暗槓では、固定牌を含む暗槓前後の待ち集合を比較し、規則上の可否とは区別してください。"
+  default_prompt: "手牌をEngineで解析し、複合形ではすべての待ちと分解を列挙してください。13枚から点数を計算する場合は、先に全待ち・全分解を取得して後続の計算へ渡してください。立直後の暗槓では、固定牌を含む暗槓前後の待ち集合を比較し、規則上の可否とは区別してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py analyze-hand を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

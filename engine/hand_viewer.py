@@ -199,7 +199,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Compatibility HTML export; prefer `python -m engine.hand_app replay LOG`")
     parser.add_argument("hand_log", type=Path); parser.add_argument("output", type=Path)
     access = parser.add_mutually_exclusive_group(); access.add_argument("--human-seat", choices=[seat.value for seat in Seat]); access.add_argument("--authorized-replay", action="store_true"); access.add_argument("--public-replay", action="store_true")
-    args = parser.parse_args(); document = json.loads(args.hand_log.read_text(encoding="utf-8"))
+    from engine.record_file_port import read_record_file
+    from engine.runtime_config import parse_json
+    args = parser.parse_args(); document = parse_json(read_record_file(args.hand_log))
     observer = PUBLIC_OBSERVER if args.public_replay else human_observer(Seat(args.human_seat)) if args.human_seat else AUTHORIZED_REPLAY_OBSERVER
     write_viewer_html(document, args.output, observer)
 

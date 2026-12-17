@@ -168,10 +168,9 @@ def validate_match_record(document: Mapping[str, Any], *, verify_integrity_hashe
 
 def write_match_record(run: MatchRun, path: Path) -> None:
     document = match_record_document(run)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    from engine.record_file_port import create_record_file
+    create_record_file(path, (json.dumps(document, ensure_ascii=False, sort_keys=True,
+                                       separators=(",", ":")) + "\n").encode('utf-8'))
 
 
 def match_viewer_document(record: Mapping[str, Any], observer: Observer = PUBLIC_OBSERVER) -> dict[str, Any]:

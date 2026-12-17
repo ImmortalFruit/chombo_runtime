@@ -8,7 +8,10 @@ from __future__ import annotations
 from copy import deepcopy
 import math
 import re
+import json
+from pathlib import Path
 from typing import Any
+from engine.conversation_profile_assets import installed_profile
 
 
 CONTRACT_ID = "chombo.application"
@@ -32,6 +35,26 @@ def array(items):
 
 def enum(*values):
     return {"type": "string", "enum": list(values)}
+
+
+def _multiple_ron_profile_ids():
+    """Project bounded installed profile IDs, never document paths or rules."""
+    try:
+        document = installed_profile('multiple_ron_profiles.v1.json')
+        if (type(document) is not dict
+                or set(document) != {'schema_version', 'source_concept_ids', 'profiles'}
+                or type(document['schema_version']) is not int or document['schema_version'] != 1
+                or type(document['source_concept_ids']) is not list
+                or not 1 <= len(document['source_concept_ids']) <= 64
+                or any(type(item) is not str or not 1 <= len(item) <= 256
+                       for item in document['source_concept_ids'])
+                or type(document['profiles']) is not dict or not 1 <= len(document['profiles']) <= 64
+                or any(type(key) is not str or not re.fullmatch(r'[a-z][a-z0-9_]{0,255}', key)
+                       or type(value) is not dict for key, value in document['profiles'].items())):
+            raise ValueError()
+        return list(document['profiles'])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise ValueError('APPLICATION_SCHEMA_PROFILE_UNAVAILABLE') from None
 
 
 def nullable(schema):
@@ -150,20 +173,23 @@ INPUTS.update({
                                                       ("support_ref", "condition_support_ref"), ("aggregate_profile", "aggregate_rank_profile"))}, ["request"]),
 })
 WIN_CONTEXT = obj({**{key: BOOLEAN for key in ("concealed", "riichi_established", "double_riichi_established",
-                   "ippatsu_right_active", "same_turn_missed_win", "riichi_missed_win", "declared")},
+                   "ippatsu_right_active", "same_turn_missed_win", "riichi_missed_win", "declared",
+                   "win_before_first_discard", "win_on_uninterrupted_first_draw")},
                    **{key: INTEGER for key in ("concealed_triplet_or_quad_count", "quad_count")},
                    "prevailing_wind": STRING, "seat_wind": STRING, "winning_event": STRING, "player": STRING,
-                   "own_discards": array(STRING), "fixed_melds": array(obj({"tiles": array(STRING)}))}, [])
+                   "own_discards": array(STRING), "dora_indicators":array(STRING),"ura_dora_indicators":array(STRING),
+                   "fixed_melds": array(obj({"tiles": array(STRING),'open':BOOLEAN,'included_in_hand':BOOLEAN},['tiles']))}, [])
 INPUTS["hand.win"] = obj({"notation": STRING, "win_tile": STRING, "method": enum("ron", "tsumo"), "context": WIN_CONTEXT})
+INPUTS['hand.score']=obj({**deepcopy(INPUTS['hand.win']['properties']),'profile_id':STRING,'dealer':BOOLEAN,'honba_count':INTEGER})
 INPUTS["hand.resolve_ron"] = obj({"claimants": array(obj({"player": STRING, "can_win": BOOLEAN,
     "relative_to_discarder": enum("next_player", "opposite_player", "previous_player") })),
-    "multiple_ron_profile": {"$ref": "chombo.multiple_ron_profile.v1.schema.json"}}, ["claimants"])
+    "multiple_ron_profile": enum(*_multiple_ron_profile_ids())}, ["claimants"])
 SCORE_CANDIDATE = obj({"fu": INTEGER, "han": INTEGER, "yakuman_units": INTEGER,
                        "method": enum("ron", "tsumo"), "dealer": BOOLEAN, "profile_id": STRING,
                        "honba_count": INTEGER}, ["method", "dealer", "profile_id"])
 INPUTS["score.calculate"] = {"oneOf": [obj({"candidate": SCORE_CANDIDATE}), obj({"candidates": array(SCORE_CANDIDATE)})]}
 
-CONNECTED = frozenset({"hand.analyze", "position.snapshot", "position.analyze"})
+CONNECTED = frozenset({"hand.analyze", "position.snapshot", "position.analyze",'hand.win','hand.score','hand.resolve_ron','score.calculate','hand.render'})
 
 
 def json_tree(value: Any, depth=0, path=()) -> None:
@@ -189,7 +215,7 @@ def json_tree(value: Any, depth=0, path=()) -> None:
     elif type(value) is str:
         value.encode("utf-8")
         preview_text = any(path[index:index + 2] == ('send_preview', 'payload') for index in range(len(path) - 1))
-        if len(value) > (89478488 if path == ("input", "record_base64") else 262144 if preview_text else 16384):
+        if len(value) > (89478488 if path == ("input", "record_base64") else 2097152 if path[-1:]==('image_base64',) else 262144 if preview_text else 16384):
             raise ValueError("RESOURCE_LIMIT")
     elif type(value) not in (bool, type(None)):
         raise ValueError("INVALID_REQUEST")
@@ -366,6 +392,9 @@ def result_schemas():
                 "applied_concept_ids": strings, "position_ref": nullable(obj({**metadata, "projection_digest": STRING, "expires_at": STRING}))})
     result = {"hand.analyze.result": {"anyOf": [shape, fixed]},
               "position.snapshot.result": {"anyOf": [snapshot, stopped]}, "position.analyze.result": {"anyOf": [answer, stopped]}}
+    for operation in ('hand.win','hand.score','hand.resolve_ron','score.calculate'):
+        result[operation+'.result']={'type':'object','description':'Qualified deterministic Engine result; no model prose or caller authority.'}
+    result['hand.render.result']=obj({'media_type':enum('image/png'),'image_base64':{'type':'string','minLength':1,'maxLength':2097152},'width':INTEGER,'height':INTEGER})
     base = {"contract_id": {"const": CONTRACT_ID}, "contract_version": {"const": CONTRACT_VERSION},
             "request_id": nullable(STRING), "operation": nullable(STRING), "meta": meta}
     result["Response"] = {"oneOf": [

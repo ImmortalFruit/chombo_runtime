@@ -24,7 +24,7 @@ class OperationJournal:
     def __init__(self, store: Any):
         self.store = store
         self.root = Path(store.root) / "operations"
-        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.store._mkdir(self.root)
 
     @staticmethod
     def input_hash(action_id: str) -> str:
@@ -33,7 +33,7 @@ class OperationJournal:
         ).hexdigest()
 
     def find_request(self, owner_id: str, session_id: str, request_id: str) -> dict[str, Any] | None:
-        for path in self.root.glob("*/000-prepared.json"):
+        for path in self.store._paths(self.root, "*/000-prepared.json"):
             try:
                 document = self.store._strict_read(path)
             except Exception:
@@ -48,7 +48,7 @@ class OperationJournal:
 
     def latest(self, operation_id: str) -> dict[str, Any] | None:
         directory = self.root / operation_id
-        paths = sorted(directory.glob("*.json"))
+        paths = sorted(self.store._paths(directory))
         if not paths:
             return None
         document = self.store._strict_read(paths[-1])
@@ -98,7 +98,7 @@ class OperationJournal:
         })
         document["integrity"]["document_hash"] = self.store.hash_document(document)
         directory = self.root / operation_id
-        directory.mkdir(mode=0o700)
+        self.store._mkdir(directory, exclusive=True)
         self.store._write(directory / "000-prepared.json", document)
         return document
 

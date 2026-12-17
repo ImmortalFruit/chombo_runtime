@@ -1,4 +1,4 @@
 interface:
   display_name: "Chomboの牌譜再生"
   short_description: "指定したChombo形式の牌譜を、閲覧権限に応じて再生"
-  default_prompt: "$replay-mahjong-hand で、指定したChombo形式の牌譜を再生してください。手牌の公開範囲と評価用牌譜の許可が必要な場合は、先に確認してください。"
+  default_prompt: "$replay-mahjong-hand で、指定したChombo形式の牌譜を再生してください。手牌の公開範囲と評価用牌譜の許可が必要な場合は、先に確認してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py replay-hand を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

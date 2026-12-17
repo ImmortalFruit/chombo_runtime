@@ -1,4 +1,4 @@
 interface:
   display_name: "順位・ポイント条件計算"
   short_description: "固定局面の順位条件や、指定した加算方式の目標ポイントを計算"
-  default_prompt: "$calculate-rank-conditions で、検証済みの入力と指定した規則から順位・ポイントの達成条件を計算してください。"
+  default_prompt: "$calculate-rank-conditions で、検証済みの入力と指定した規則から順位・ポイントの達成条件を計算してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py calculate-conditions を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

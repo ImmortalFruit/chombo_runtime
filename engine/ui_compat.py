@@ -6,10 +6,14 @@ server (for example ``python -m http.server --bind 127.0.0.1`` in the export dir
 from pathlib import Path
 import json
 import shutil
+import hashlib
 
 from engine.runtime_ui import RuntimeUI
+from engine.runtime_ui_assets import RuntimeUIAssets
+from engine.ui_export_destination import write_export
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_EXPORT_BYTES = 67108864
 
 
 def ui_document() -> str:
@@ -38,23 +42,31 @@ def serve_ui(handler) -> bool:
     return True
 
 
+def _export_assets():
+    """Pin bounded verified bytes before writing; never reopen source for copying."""
+    assets = None
+    try:
+        assets = RuntimeUIAssets(ROOT)
+        spec = assets.manifest()
+        payloads = {}
+        total = 0
+        for name, digest in spec['files'].items():
+            raw = assets.read(name)
+            total += len(raw)
+            if total > MAX_EXPORT_BYTES or hashlib.sha256(raw).hexdigest() != digest:
+                raise ValueError()
+            payloads[name] = raw
+        markup = payloads['index.html'].decode('utf-8')
+        return markup, payloads
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        raise ValueError('UI_BUILD_UNAVAILABLE') from None
+    finally:
+        if assets is not None:
+            assets.close()
+
+
 def export_view(path, view):
     """Copy the verified SPA and write only observer-projected display data."""
     path = Path(path)
-    markup = ui_document()
-    ui = RuntimeUI(ROOT)
-    spec = json.loads((ui.root / 'chombo-ui-manifest.json').read_text())
-    # Validate the complete build before touching the requested output.
-    for name in spec['files']:
-        result = ui.read('/' if name == 'index.html' else '/' + name)
-        if result is None or result[0] != 200:
-            raise ValueError('UI_BUILD_UNAVAILABLE')
-    path.parent.mkdir(parents=True, exist_ok=True)
-    for name in spec['files']:
-        if name == 'index.html':
-            continue
-        target = path.parent / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ui.root / name, target)
-    path.with_suffix('.view.json').write_text(json.dumps(view, ensure_ascii=False), encoding='utf-8')
-    path.write_text(markup, encoding='utf-8')
+    markup, payloads = _export_assets()
+    write_export(path, view, markup, payloads, source_root=ROOT)

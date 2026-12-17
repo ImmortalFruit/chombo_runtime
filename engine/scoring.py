@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from engine.knowledge_store import KnowledgeStore
+from engine.direct_profile_file import read_profile_json
 
 import json
 from functools import lru_cache
@@ -15,7 +16,7 @@ PROFILE_PATH = Path(__file__).with_name("profiles") / "chombo_qualified_snapshot
 
 def load_profile(profile_id: str, *, path: Path = PROFILE_PATH) -> dict[str, Any]:
     """Load one immutable profile from the qualified-Concept snapshot."""
-    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    snapshot = read_profile_json(path)
     try:
         profile = snapshot["profiles"][profile_id]
     except KeyError as exc:
@@ -31,7 +32,7 @@ def _load_default_profile(profile_id: str) -> dict[str, Any]:
 
 def validate_profile_snapshot(*, path: Path = PROFILE_PATH, repository_root: Path | None = None) -> dict[str, Any]:
     """Verify that every Concept source recorded by the snapshot is still qualified."""
-    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    snapshot = read_profile_json(path)
     root = repository_root or Path(__file__).resolve().parents[1]
     invalid = []
     for source in snapshot["source_concepts"]:
@@ -190,7 +191,7 @@ def calculate_score(
 
 
 def select_highest_score(candidates: list[dict[str, Any]]) -> dict[str, Any]:
-    """Score public numeric candidates, excluding trusted internal overrides."""
+    """Validate public candidates and compare pre-honba receipts with stable ties."""
     if not isinstance(candidates, list) or not candidates:
         raise ValueError("at least one scoring candidate is required")
     required = {"fu", "han", "method", "dealer", "profile_id"}
@@ -221,12 +222,12 @@ def select_highest_score(candidates: list[dict[str, Any]]) -> dict[str, Any]:
         candidate_id = candidate.get("candidate_id", str(index))
         inputs = {key: value for key, value in candidate.items() if key != "candidate_id"}
         scored.append({"candidate_id": candidate_id, "score": calculate_score(**inputs)})
-    highest = max(item["score"]["winner_total_receipt"] for item in scored)
-    selected = [item["candidate_id"] for item in scored if item["score"]["winner_total_receipt"] == highest]
+    highest = max(item["score"]["winner_base_receipt"] for item in scored)
+    selected = [item["candidate_id"] for item in scored if item["score"]["winner_base_receipt"] == highest]
     return {
         "judgment_status": "SCORED",
         "candidates": scored,
         "selected_candidate_ids": selected,
         "highest_winner_receipt": highest,
-        "selection_rule": "highest_winner_receipt_with_stable_ties",
+        "selection_rule": "highest_winner_receipt_before_honba_and_deposits_with_stable_ties",
     }

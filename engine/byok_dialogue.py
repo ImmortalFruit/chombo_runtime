@@ -68,6 +68,9 @@ class ByokDialogue:
         else:
             facts = [{'fact_id': str(uuid4()), 'template_id': 'shape.result', 'source': {'pointer': '/engine_results/shape'},
                       'value': evidence['engine_results']['shape']}]
+        if item.get('conversation_delegate') and item.get('knowledge'):
+            # Keep source paths/lesson identifiers inside the qualified port.
+            for fact in facts:fact['source']={'kind':'QUALIFIED_KNOWLEDGE'}
         item['facts'] = facts
         preview = self.adapter.prepare(provider, item['question'], facts)
         preview.update(send_preview_id=str(uuid4()), attempt_id=str(uuid4()), config_revision=revision,
@@ -166,6 +169,8 @@ class ByokDialogue:
                         state = services._interaction(item['public']['interaction_id'])
                         if state['state'] != 'RUNNING' or item.get('attempt') is not attempt:
                             raise ProviderFailure('USER_CANCELLED')
+                        if item.get('delegation_check') and item['delegation_check']() is not True:
+                            raise ProviderFailure('SAFETY_NOT_ACCEPTED')
                         with services.runtime.credentials.lock:
                             services.runtime.credentials.check(token, preview['provider'], preview['config_revision'])
                             with attempt.lock:
@@ -185,7 +190,9 @@ class ByokDialogue:
                 current = services._interaction(item['public']['interaction_id'])
                 if current['state'] != 'RUNNING' or item.get('attempt') is not attempt:
                     return
-                if failure:
+                if item.get('delegation_check') and item['delegation_check']() is not True:
+                    self.fail(item, ProviderFailure('SAFETY_NOT_ACCEPTED', 'UNKNOWN' if attempt.started else 'NOT_SENT'))
+                elif failure:
                     self.fail(item, failure)
                 else:
                     item['public'].update(state='COMPLETED', reason_code=None, result=result, failure=None)
@@ -202,6 +209,8 @@ class ByokDialogue:
     def close(self):
         with self.services.lock:
             self.closed = True
+            if callable(getattr(self.adapter, 'close', None)):
+                self.adapter.close()
             for item in self.services.interactions.values():
                 if item.get('binding'):
                     self.cancel(item)

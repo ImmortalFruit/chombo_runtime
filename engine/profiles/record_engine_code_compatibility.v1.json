@@ -15,12 +15,15 @@
     },
     {
       "path": "engine/scoring.py",
-      "current_digest": "sha256:32c539fedd91abf457cb8c75dc7bbaf8410981e1d07bf9647e4e4ac1511cdbb0",
+      "current_digest": "sha256:4b41cc0e73e4106247bb557cd1852bf9a8e74ab71a0bdbaa269604977af91248",
       "compatible_digests": [
         "sha256:7b4e67fb526a0ad9958cfca7cfa3523fe9d7966ffef56e7a85b6a6212bcd4ef2",
-        "sha256:ad458bcc016debd949381e69eeb09f6e59ef157fed07fd6052558105f06916f9"
+        "sha256:ad458bcc016debd949381e69eeb09f6e59ef157fed07fd6052558105f06916f9",
+        "sha256:32c539fedd91abf457cb8c75dc7bbaf8410981e1d07bf9647e4e4ac1511cdbb0",
+        "sha256:a8392110957e9b9bc337c6db3d03667f815704e0a069aa29ee9d44d563eeb053",
+        "sha256:71bd26f45bca263ee3ccc290f2a85fa5cc1c213e541ff8cb57b7684137dd4079"
       ],
-      "verification_id": "chombo.v052.runtime_knowledge_reader"
+      "verification_id": "chombo.v053.remaining_file_ports"
     },
     {
       "path": "engine/match_app.py",
@@ -32,27 +35,98 @@
     },
     {
       "path": "engine/hand_app.py",
-      "current_digest": "sha256:94c1a5b53ae6ad7a3a04c881d11878582b3134441a4904938869f2234b56bdea",
+      "current_digest": "sha256:842789785fd2ef03c00d4b2b65e03e9cc6f551e754a7d81a8d2601f4eabccdc5",
       "compatible_digests": [
+        "sha256:94c1a5b53ae6ad7a3a04c881d11878582b3134441a4904938869f2234b56bdea",
         "sha256:f81ec0a939c8aaf6ffdf9804cd9eda9f32a78dc097781999da73dd0013fd2db4"
       ],
-      "verification_id": "chombo.bug_20261111_006.action_json_object_guard"
+      "verification_id": "chombo.v053.http_accept_capacity_compatibility"
     },
     {
       "path": "engine/rule_profiles.py",
-      "current_digest": "sha256:3a1208ae6aabaa9ea1881b8bea8d2ec2aae588da1fd3904024030cb574bd8aab",
+      "current_digest": "sha256:546957bbb7d315e08e8c88bc761216148b673a5bebafdfce6b437570723cb52e",
       "compatible_digests": [
-        "sha256:ecf7dac09bf05267c71f78bbb32c2fe5ad71c16e685337fc21b0ad99dda97ef3"
+        "sha256:ecf7dac09bf05267c71f78bbb32c2fe5ad71c16e685337fc21b0ad99dda97ef3",
+        "sha256:3a1208ae6aabaa9ea1881b8bea8d2ec2aae588da1fd3904024030cb574bd8aab",
+        "sha256:8a76b7a760b25b9159b67db8f4e899b18982aba2efb72fea975a776231d8aab4",
+        "sha256:b7baeb036b0fc2af19f12c398093ca48148aa9e37810ae303410107abbb560fd"
       ],
-      "verification_id": "chombo.v052.runtime_knowledge_reader"
+      "verification_id": "chombo.v053.profile_metadata_record_compatibility"
     },
     {
       "path": "engine/rule_drafts.py",
-      "current_digest": "sha256:01061ad022474e8467813f065f0392e115f258fa3ecffe6f16838cd4df0432a1",
+      "current_digest": "sha256:3b973688bd1415aed0b19e4e0d7fbdd99359a4f1a015e30c4fbe8e70cb2b7ba0",
       "compatible_digests": [
-        "sha256:2ea5cb9710f47409c188730d08c579b4afc9e3e5348648c8c2a7820ea1ac6425"
+        "sha256:2ea5cb9710f47409c188730d08c579b4afc9e3e5348648c8c2a7820ea1ac6425",
+        "sha256:01061ad022474e8467813f065f0392e115f258fa3ecffe6f16838cd4df0432a1",
+        "sha256:95de81ecc8caa52b9aae7fa1bf59b6efd5c39194ea2af00f89585d9ce3b76830"
       ],
-      "verification_id": "chombo.v052.runtime_knowledge_reader"
+      "verification_id": "chombo.v053.rule_catalog_record_compatibility"
+    },
+    {
+      "path": "engine/hand_orchestrator.py",
+      "current_digest": "sha256:28f423089d2f14adf463359b39f6f8ede00a20da8bddc06ca04aaa87bec9240a",
+      "compatible_digests": [
+        "sha256:de66ec0cc7d97a2d588fde14e21ac08fafdee3316b2322f64e80cb311ae661a5"
+      ],
+      "verification_id": "chombo.v053.event_concept_reference_compatibility"
+    },
+    {
+      "path": "engine/interactive_hand.py",
+      "current_digest": "sha256:1d204be3a78809d8b1e8648d7d9724c2f6064d3f2d927d8f2da03e9eeb1d7ac5",
+      "compatible_digests": [
+        "sha256:deafb6349239a0a41a06a84d2eabceb42120970487b4a1bb9162cbba1c93ad65"
+      ],
+      "verification_id": "chombo.v053.event_concept_reference_compatibility"
+    },
+    {
+      "path": "engine/winning.py",
+      "current_digest": "sha256:4dd26beaaf14b51fa63710927a12a652d43c32a00de8f94f30a8f694c0bb2d94",
+      "compatible_digests": [
+        "sha256:e09257b24f68c7a63aa22ce8ca99c303c105f1d0c2d5168d73e49aa0f015467c"
+      ],
+      "verification_id": "chombo.v053.winning_boolean_context_record_compatibility"
+    },
+    {
+      "path": "engine/hand_ui.py",
+      "current_digest": "sha256:80a2172e8218f6f5304192446d1d191ff026e1345a65705a4e1e4b05aa39c510",
+      "compatible_digests": [
+        "sha256:f6ff622e7a85ff2c863f4b14743939f10e913656cb46cf3156fb55194f998b05",
+        "sha256:4b1793a0c8f1b48e36310f8caf26eecade0a35ac40f4943432bc53cbba11d061"
+      ],
+      "verification_id": "chombo.v053.embedded_display_record_compatibility"
+    },
+    {
+      "path": "engine/rule_inputs.py",
+      "current_digest": "sha256:2271ca30e097b273fa6109bd133cff11079a2171aff5dbd660279decb5a3b613",
+      "compatible_digests": [
+        "sha256:bd4b027b6b93392dd75858a0aef8e9a97297024c6f3ec9a9a2790f7fd2086da8"
+      ],
+      "verification_id": "chombo.v053.cli_rule_reference_record_compatibility"
+    },
+    {
+      "path": "engine/hand_log.py",
+      "current_digest": "sha256:8f715f80150e7517a8d74f7c35ffe1d435882de4fe8ec3ac96ac0f4c6a2df285",
+      "compatible_digests": [
+        "sha256:e48db5bd49940c7165cdd38ebc59b4e8bdbd7380846d597738bf272cde7f7bae"
+      ],
+      "verification_id": "chombo.v053.remaining_file_ports"
+    },
+    {
+      "path": "engine/hand_viewer.py",
+      "current_digest": "sha256:5036ef186a348497b0f2a0c8ef291f12df09edd0f1a87c2836318f8c62f31a53",
+      "compatible_digests": [
+        "sha256:89330f04c9bdd51e34564cbe9ed5da2f6abed37e57d46bc51280e74064d76bd0"
+      ],
+      "verification_id": "chombo.v053.remaining_file_ports"
+    },
+    {
+      "path": "engine/match_record.py",
+      "current_digest": "sha256:35d33af77e11658c37f11756bd3509895550bd9a59d2993da6e3648c7e2cab71",
+      "compatible_digests": [
+        "sha256:ee48f2124319e7b288023189714e812784a7f61a04dc6f8b9e253cd3d019af50"
+      ],
+      "verification_id": "chombo.v053.remaining_file_ports"
     }
   ]
 }

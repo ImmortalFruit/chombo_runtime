@@ -44,6 +44,7 @@ from engine.rule_editor import (
 )
 from engine.rule_inputs import RuleSelection, load_selected_profile
 from engine.rule_profiles import ResolvedRuleProfile, RuleProfileError
+from engine.conversation_profile_assets import installed_profile
 from engine.seed import resolve_seed
 from engine.setup import create_initial_state
 
@@ -107,9 +108,10 @@ def _hash_document(document: Mapping[str, Any]) -> str:
     return "sha256:" + hashlib.sha256(_canonical(body)).hexdigest()
 
 
-def _strict_json_file(path: Path) -> Any:
+def _strict_json_file(path: Path, *, payload=None) -> Any:
     try:
-        payload = path.read_bytes()
+        if payload is None:
+            payload = path.read_bytes()
         if len(payload) > MAX_DOCUMENT_BYTES:
             raise NavigatorError("RESOURCE_LIMIT", {"path": str(path)})
         def pairs(items):
@@ -443,10 +445,21 @@ class CheckpointStore:
                     re.fullmatch(r"[0-9a-f]{40}", producer["build_revision"]) is None):
                 raise NavigatorError("BUILD_METADATA_UNAVAILABLE")
             self.producer = dict(producer)
-        for path in (self.root, self.checkpoints, self.tombstones, self.restore_requests,
-                     self.recovery_requests, self.diagnostics, self.records):
-            path.mkdir(parents=True, exist_ok=True, mode=0o700)
-            os.chmod(path, 0o700)
+        self.files = None
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(self.root, 0o700)
+        if os.name == 'posix':
+            from engine.checkpoint_files import CheckpointFiles
+            from engine.security_ports import SecurityFailure
+            try:
+                self.files = CheckpointFiles(self.root, maximum=MAX_DOCUMENT_BYTES)
+            except (SecurityFailure, OSError):
+                raise NavigatorError('STORAGE_UNAVAILABLE') from None
+        else:
+            for path in (self.checkpoints, self.tombstones, self.restore_requests,
+                         self.recovery_requests, self.diagnostics, self.records):
+                path.mkdir(parents=True, exist_ok=True, mode=0o700)
+                os.chmod(path, 0o700)
         self.recovery = StartupRecoveryClassifier(self)
         self._recover()
 
@@ -454,13 +467,55 @@ class CheckpointStore:
     utc_now = staticmethod(_utc_now)
     state_digest = staticmethod(_state_digest)
     hash_document = staticmethod(_hash_document)
-    _strict_read = staticmethod(_strict_json_file)
+    def _file_call(self, operation, *args):
+        from engine.security_ports import SecurityFailure
+        try:
+            return getattr(self.files, operation)(*args)
+        except SecurityFailure as error:
+            raise NavigatorError('RESOURCE_LIMIT' if error.code == 'RESOURCE_LIMIT' else 'STORAGE_UNAVAILABLE') from None
+        except OSError:
+            raise NavigatorError('STORAGE_UNAVAILABLE') from None
+
+    def _strict_read(self, path):
+        if getattr(self, 'files', None) is None:
+            return _strict_json_file(path)
+        try:
+            return _strict_json_file(path, payload=self._file_call('read', path))
+        except NavigatorError as error:
+            # File paths and attacker-controlled JSON keys are not public errors.
+            raise NavigatorError(error.code) from None
+
+    def _exists(self, path):
+        return self._file_call('exists', path) if self.files is not None else path.exists()
+
+    def _paths(self, folder, pattern='*.json'):
+        return self._file_call('paths', folder, pattern) if self.files is not None else list(folder.glob(pattern))
+
+    def _size(self, path):
+        return self._file_call('size', path) if self.files is not None else path.stat().st_size
+
+    def _mkdir(self, path, *, exclusive=False):
+        if self.files is not None:
+            return self._file_call('mkdir', path)
+        path.mkdir(mode=0o700, parents=True, exist_ok=not exclusive)
+
+    def _operation_directories(self):
+        if self.files is not None:
+            return self._file_call('operation_directories')
+        root = self.root / 'operations'
+        return sorted(path for path in root.iterdir() if path.is_dir()) if root.exists() else []
+
+    def close(self):
+        if self.files is not None:
+            self.files.close()
 
     @staticmethod
     def _valid_id(value: str) -> bool:
         return isinstance(value, str) and ID_PATTERN.fullmatch(value) is not None
 
     def _write(self, path: Path, document: Mapping[str, Any]) -> None:
+        if getattr(self, 'files', None) is not None:
+            return self._file_call('write', path, _canonical(document) + b"\n")
         payload = _canonical(document) + b"\n"
         # A fitting restore-request path must not grow by its full filename again.
         temporary = path.with_name(f".{uuid4().hex}.tmp")
@@ -487,10 +542,10 @@ class CheckpointStore:
         return value
 
     def _read_index(self) -> dict[str, Any]:
-        if not self.index_path.exists():
+        if not self._exists(self.index_path):
             return self._empty_index()
         try:
-            value = _strict_json_file(self.index_path)
+            value = self._strict_read(self.index_path)
             if value.get("schema_version") != 1 or value.get("integrity", {}).get("document_hash") != _hash_document(value):
                 raise ValueError
             return value
@@ -498,14 +553,14 @@ class CheckpointStore:
             return self._empty_index()
 
     def _tombstoned(self) -> set[str]:
-        return {path.stem for path in self.tombstones.glob("*.json") if self._valid_id(path.stem)}
+        return {path.stem for path in self._paths(self.tombstones) if self._valid_id(path.stem)}
 
     def _read_body(self, checkpoint_id: str) -> dict[str, Any]:
         if not self._valid_id(checkpoint_id):
             raise NavigatorError("INVALID_CHECKPOINT_ID")
         path = self.checkpoints / f"{checkpoint_id}.json"
         try:
-            document = _strict_json_file(path)
+            document = self._strict_read(path)
         except NavigatorError as error:
             error.details.setdefault("checkpoint_id", checkpoint_id)
             raise
@@ -535,7 +590,7 @@ class CheckpointStore:
             tombstoned = self._tombstoned()
             changed = False
             for checkpoint_id in tuple(indexed):
-                if checkpoint_id in tombstoned or not (self.checkpoints / f"{checkpoint_id}.json").is_file():
+                if checkpoint_id in tombstoned or not self._exists(self.checkpoints / f"{checkpoint_id}.json"):
                     indexed.pop(checkpoint_id)
                     changed = True
                     continue
@@ -549,7 +604,7 @@ class CheckpointStore:
                 except NavigatorError:
                     indexed.pop(checkpoint_id)
                     changed = True
-            for path in self.checkpoints.glob("*.json"):
+            for path in self._paths(self.checkpoints):
                 checkpoint_id = path.stem
                 if checkpoint_id in indexed or checkpoint_id in tombstoned or not self._valid_id(checkpoint_id):
                     continue
@@ -561,7 +616,7 @@ class CheckpointStore:
                     continue
                 indexed[checkpoint_id] = self._entry(body, body.get("display_name") or "Recovered checkpoint", body.get("save_kind", "AUTO"))
                 changed = True
-            if changed or not self.index_path.exists():
+            if changed or not self._exists(self.index_path):
                 new_index = {"schema_version": 1, "generation": index["generation"] + 1, "entries": sorted(indexed.values(), key=lambda item: item["saved_at"]), "integrity": {"algorithm": "canonical-json-sha256.v1"}}
                 new_index["integrity"]["document_hash"] = _hash_document(new_index)
                 self._write(self.index_path, new_index)
@@ -578,9 +633,9 @@ class CheckpointStore:
 
     def ensure_operation_capacity(self) -> None:
         operations = self.root / "operations"
-        phase_files = list(operations.glob("*/*.json")) if operations.exists() else []
+        phase_files = self._paths(operations, "*/*.json")
         operation_count = len({path.parent.name for path in phase_files})
-        total = sum(path.stat().st_size for path in self.root.rglob("*.json") if path.is_file())
+        total = sum(self._size(path) for path in (self._file_call('all_json') if self.files is not None else self.root.rglob("*.json")) if self._exists(path))
         if operation_count >= MAX_OPERATIONS or total >= self.max_total_bytes:
             raise NavigatorError("RESOURCE_LIMIT", {"max_operations": MAX_OPERATIONS,
                                                      "max_total_bytes": self.max_total_bytes})
@@ -655,8 +710,8 @@ class CheckpointStore:
         }
         diagnostic["integrity"]["document_hash"] = _hash_document(diagnostic)
         path = self.diagnostics / f"{operation_id}.json"
-        if path.exists():
-            existing = _strict_json_file(path)
+        if self._exists(path):
+            existing = self._strict_read(path)
             stable_existing = {key: value for key, value in existing.items()
                                if key not in {"created_at", "integrity"}}
             stable_new = {key: value for key, value in diagnostic.items()
@@ -764,11 +819,11 @@ class CheckpointStore:
             index = self._read_index()
             if expected_generation is not None and expected_generation != index["generation"]:
                 raise NavigatorError("REVISION_CONFLICT", {"generation": index["generation"]})
-            total = sum((self.checkpoints / f"{entry['checkpoint_id']}.json").stat().st_size for entry in index["entries"] if (self.checkpoints / f"{entry['checkpoint_id']}.json").exists())
+            total = sum(self._size(self.checkpoints / f"{entry['checkpoint_id']}.json") for entry in index["entries"] if self._exists(self.checkpoints / f"{entry['checkpoint_id']}.json"))
             if len(index["entries"]) >= self.max_checkpoints or total + payload_size > self.max_total_bytes:
                 raise NavigatorError("RESOURCE_LIMIT", {"max_checkpoints": self.max_checkpoints, "max_total_bytes": self.max_total_bytes})
             path = self.checkpoints / f"{checkpoint_id}.json"
-            if path.exists() or checkpoint_id in self._tombstoned():
+            if self._exists(path) or checkpoint_id in self._tombstoned():
                 raise NavigatorError("CHECKPOINT_ID_CONFLICT")
             self._write(path, body)
             entry = self._entry(body, display_name.strip(), save_kind)
@@ -835,7 +890,10 @@ class CheckpointStore:
             new_index["integrity"]["document_hash"] = _hash_document(new_index)
             self._write(self.index_path, new_index)
             path = self.checkpoints / f"{checkpoint_id}.json"
-            if path.exists():
+            if self._exists(path):
+                if self.files is not None:
+                    self._file_call('unlink', path)
+                    return {"deleted": True, "generation": new_index["generation"]}
                 path.unlink()
                 if os.name != "nt":
                     directory = os.open(self.checkpoints, os.O_RDONLY)
@@ -1106,7 +1164,11 @@ class NavigatorSessionManager:
             )
             filename = f"hand-{live.engine.seed}-{document['record_id'][:8]}.json"
         path = self.store.records / filename
-        write_record(document, path, allow_evaluation=True)
+        if self.store.files is not None:
+            read_record_bytes(_canonical(document), allow_evaluation=True)
+            self.store._write(path, document)
+        else:
+            write_record(document, path, allow_evaluation=True)
         replay = ReplaySession(filename, document)
         replay.current_hand()
         self.replay = replay
@@ -1236,8 +1298,8 @@ class NavigatorSessionManager:
         request_path = self.store.restore_requests / f"{hashlib.sha256(request_id.encode()).hexdigest()}.json"
         with self.lock:
             committed_session_id = None
-            if request_path.exists():
-                prior = json.loads(request_path.read_text(encoding="utf-8"))
+            if self.store._exists(request_path):
+                prior = self.store._strict_read(request_path)
                 if prior["checkpoint_id"] != checkpoint_id:
                     raise NavigatorError("REQUEST_ID_CONFLICT")
                 if self.active is not None and self.active.session_id == prior.get("new_session_id"):
@@ -1284,8 +1346,8 @@ class NavigatorSessionManager:
             raise NavigatorError("RECOVERY_SAFE_BOUNDARY_UNAVAILABLE", {"operation_id": operation_id})
         request_path = self.store.recovery_requests / f"{hashlib.sha256(request_id.encode()).hexdigest()}.json"
         with self.lock:
-            if request_path.exists():
-                prior = _strict_json_file(request_path)
+            if self.store._exists(request_path):
+                prior = self.store._strict_read(request_path)
                 if (
                     prior.get("integrity", {}).get("document_hash") != _hash_document(prior)
                     or prior.get("operation_id") != operation_id
@@ -1342,8 +1404,38 @@ class NavigatorSessionManager:
             return live
 
 
+def _navigator_registry():
+    """Read bounded installed selectors; registry paths grant no file access."""
+    try:
+        document = installed_profile('registry.v1.json')
+        if (type(document) is not dict or set(document) != {'schema_version', 'profiles'}
+                or type(document['schema_version']) is not int or document['schema_version'] != 1):
+            raise ValueError()
+        entries = document['profiles']
+        if type(entries) is not list or not 1 <= len(entries) <= 64:
+            raise ValueError()
+        seen = set()
+        aliases = set()
+        for entry in entries:
+            if (type(entry) is not dict
+                    or set(entry) != {'ruleset_id', 'ruleset_version', 'profile_id', 'path', 'aliases'}
+                    or any(type(entry[key]) is not str or not 1 <= len(entry[key]) <= 256
+                           for key in ('ruleset_id', 'ruleset_version', 'profile_id', 'path'))
+                    or type(entry['aliases']) is not list or not 1 <= len(entry['aliases']) <= 64
+                    or any(type(alias) is not str or not 1 <= len(alias) <= 256 for alias in entry['aliases'])
+                    or len(set(entry['aliases'])) != len(entry['aliases'])
+                    or entry['profile_id'] in seen or aliases.intersection(entry['aliases'])):
+                raise ValueError()
+            seen.add(entry['profile_id'])
+            aliases.update(entry['aliases'])
+        return {'profiles': [{'aliases': list(entry['aliases']), 'ruleset_version': entry['ruleset_version']}
+                             for entry in entries]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise RuleProfileError('REVIEW_REQUIRED', {'reason': 'NAVIGATOR_REGISTRY_UNAVAILABLE'}) from None
+
+
 def registered_navigator_profiles() -> list[dict[str, Any]]:
-    registry = json.loads((Path(__file__).parent / "profiles/registry.v1.json").read_text(encoding="utf-8"))
+    registry = _navigator_registry()
     return [
         {"alias": item["aliases"][0], "name": item["aliases"][-1], "version": item["ruleset_version"],
          "points_per_player": load_selected_profile(RuleSelection(alias=item["aliases"][0]), route="match").value("match.start.points")["points_per_player"]}
@@ -1352,6 +1444,9 @@ def registered_navigator_profiles() -> list[dict[str, Any]]:
 
 
 class NavigatorServer(ThreadingHTTPServer):
+    # Browser asset loads and API polls can burst before the accept loop runs.
+    request_queue_size = 128
+
     def __init__(self, address: tuple[str, int], manager: NavigatorSessionManager):
         super().__init__(address, NavigatorHandler)
         self.manager = manager
@@ -1459,7 +1554,8 @@ class NavigatorHandler(BaseHTTPRequestHandler):
         if path == "/api/conversation/openapi.json":
             self._json(200, codex_openapi_document()); return
         if self.path == "/assets/chombo-icon.png":
-            self._send(200, LOGO_PATH.read_bytes(), "image/png")
+            from engine.navigator_logo_asset import logo_bytes
+            self._send(200, logo_bytes(_RUNTIME_ROOT), "image/png")
             return
         from engine.ui_compat import serve_ui
         if serve_ui(self):

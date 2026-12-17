@@ -296,7 +296,5 @@ def _thaw_value(value: Any) -> Any:
 
 def write_hand_log(log: HandLog, path: Path) -> None:
     """Atomically persist one canonical UTF-8 v0.1 hand log."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(log.to_json() + "\n", encoding="utf-8")
-    temporary.replace(path)
+    from engine.record_file_port import create_record_file
+    create_record_file(path, (log.to_json() + "\n").encode('utf-8'))

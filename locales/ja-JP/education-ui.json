@@ -1,0 +1,18 @@
+{
+  "instructions": {
+    "education.tile-category.prompt": "この牌は数牌ですか、字牌ですか？",
+    "education.shanten-integer.prompt": "副露のない13枚の手牌です。3つの完成形で最も小さい向聴数を入力してください。"
+  },
+  "actions": {
+    "education.submit_answer": "回答する",
+    "education.hint": "ヒントを見る",
+    "education.reveal": "答えを見る",
+    "education.retry": "もう一度取り組む",
+    "education.next": "次の問題へ",
+    "education.end": "この練習を終了"
+  },
+  "hints": [
+    "問題の条件をもう一度確認しましょう。",
+    "参照教材の定義と、問題の条件を照らし合わせましょう。"
+  ]
+}

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from engine.knowledge_store import concept_documents
+from engine.direct_profile_file import read_profile_json
+from engine.registered_profile_files import RegisteredProfileFiles
+from engine.profile_metadata_file import read_metadata_document,CatalogDocument,SCOPE
 
 import hashlib
 import json
@@ -102,6 +105,13 @@ def require_profile_match(profile: ResolvedRuleProfile, state: Any, *, error_typ
         })
 
 
+def _read_profile_metadata(source, error_code):
+    try:
+        return read_metadata_document(source)
+    except ValueError:
+        raise RuleProfileError(error_code, {"reason": "PROFILE_METADATA_UNAVAILABLE"}) from None
+
+
 def require_special_hand_end_capability(
     profile: ResolvedRuleProfile,
     capability_path: Path,
@@ -109,7 +119,7 @@ def require_special_hand_end_capability(
     family: str,
 ) -> str:
     """Return the fixed family status or reject before a hand can start."""
-    document = json.loads(capability_path.read_text(encoding="utf-8"))
+    document = _read_profile_metadata(capability_path, MALFORMED_SPECIAL_HAND_END_CAPABILITY)
     families = document.get("families")
     entries = document.get("profiles")
     policy = document.get("policy")
@@ -132,7 +142,7 @@ def require_special_hand_end_capability(
     )
     if malformed:
         raise RuleProfileError(
-            MALFORMED_SPECIAL_HAND_END_CAPABILITY, {"path": str(capability_path)}
+            MALFORMED_SPECIAL_HAND_END_CAPABILITY, {"reason": "INVALID_METADATA"}
         )
     matching = []
     for entry in entries:
@@ -143,7 +153,7 @@ def require_special_hand_end_capability(
             or any(entry.get(item) not in expected_policy for item in families)
         ):
             raise RuleProfileError(
-                MALFORMED_SPECIAL_HAND_END_CAPABILITY, {"path": str(capability_path)}
+                MALFORMED_SPECIAL_HAND_END_CAPABILITY, {"reason": "INVALID_METADATA"}
             )
         if entry["profile_id"] == profile.profile_id:
             matching.append(entry)
@@ -163,7 +173,7 @@ def require_special_hand_end_capability(
 
 def load_complete_profile_scope(scope_path: Path) -> frozenset[str]:
     """Load one closed required-dimension set without interpreting rule values."""
-    scope = json.loads(scope_path.read_text(encoding="utf-8"))
+    scope = _read_profile_metadata(scope_path, MALFORMED_PROFILE_SCOPE)
     expected_fields = {
         "schema_version",
         "scope_id",
@@ -185,7 +195,7 @@ def load_complete_profile_scope(scope_path: Path) -> frozenset[str]:
         or not exclusions
     )
     if malformed:
-        raise RuleProfileError(MALFORMED_PROFILE_SCOPE, {"path": str(scope_path)})
+        raise RuleProfileError(MALFORMED_PROFILE_SCOPE, {"reason": "INVALID_METADATA"})
 
     dimension_ids: list[str] = []
     for dimension in dimensions:
@@ -196,7 +206,7 @@ def load_complete_profile_scope(scope_path: Path) -> frozenset[str]:
             or DIMENSION_ID_PATTERN.fullmatch(dimension["dimension_id"]) is None
             or dimension.get("stage") not in COMPLETE_PROFILE_STAGES
         ):
-            raise RuleProfileError(MALFORMED_PROFILE_SCOPE, {"path": str(scope_path)})
+            raise RuleProfileError(MALFORMED_PROFILE_SCOPE, {"reason": "INVALID_METADATA"})
         dimension_ids.append(dimension["dimension_id"])
 
     category_ids: list[str] = []
@@ -209,7 +219,7 @@ def load_complete_profile_scope(scope_path: Path) -> frozenset[str]:
             or exclusion.get("disposition")
             != "REJECT_AS_INPUT_OR_INVARIANT_VIOLATION"
         ):
-            raise RuleProfileError(MALFORMED_PROFILE_SCOPE, {"path": str(scope_path)})
+            raise RuleProfileError(MALFORMED_PROFILE_SCOPE, {"reason": "INVALID_METADATA"})
         category_ids.append(exclusion["category_id"])
 
     duplicate_dimensions = sorted(
@@ -237,7 +247,7 @@ def validate_profile_concept_audit(
     concepts_dir: Path,
 ) -> None:
     """Verify that one audit covers its scope using qualified Concept references."""
-    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    audit = _read_profile_metadata(audit_path, MALFORMED_CONCEPT_AUDIT)
     expected_fields = {
         "schema_version",
         "audit_id",
@@ -256,14 +266,14 @@ def validate_profile_concept_audit(
         or not isinstance(audit.get("audited_at"), str)
         or not isinstance(dimensions, list)
     ):
-        raise RuleProfileError(MALFORMED_CONCEPT_AUDIT, {"path": str(audit_path)})
+        raise RuleProfileError(MALFORMED_CONCEPT_AUDIT, {"reason": "INVALID_METADATA"})
 
-    scope = json.loads(scope_path.read_text(encoding="utf-8"))
-    required_dimensions = load_complete_profile_scope(scope_path)
+    scope = _read_profile_metadata(scope_path, MALFORMED_PROFILE_SCOPE)
+    required_dimensions = load_complete_profile_scope(CatalogDocument(SCOPE, json.dumps(scope, ensure_ascii=False).encode("utf-8")))
     if audit["scope_id"] != scope["scope_id"]:
         raise RuleProfileError(
             MALFORMED_CONCEPT_AUDIT,
-            {"reason": "SCOPE_ID_MISMATCH", "path": str(audit_path)},
+            {"reason": "SCOPE_ID_MISMATCH"},
         )
 
     expected_unspecified = {
@@ -280,7 +290,7 @@ def validate_profile_concept_audit(
             "concept_ids",
             "on_unspecified",
         }:
-            raise RuleProfileError(MALFORMED_CONCEPT_AUDIT, {"path": str(audit_path)})
+            raise RuleProfileError(MALFORMED_CONCEPT_AUDIT, {"reason": "INVALID_METADATA"})
         dimension_id = dimension.get("dimension_id")
         classification = dimension.get("classification")
         concept_ids = dimension.get("concept_ids")
@@ -294,7 +304,7 @@ def validate_profile_concept_audit(
             or not all(isinstance(item, str) for item in concept_ids)
             or len(concept_ids) != len(set(concept_ids))
         ):
-            raise RuleProfileError(MALFORMED_CONCEPT_AUDIT, {"path": str(audit_path)})
+            raise RuleProfileError(MALFORMED_CONCEPT_AUDIT, {"reason": "INVALID_METADATA"})
         audited_ids.append(dimension_id)
         referenced_ids.update(concept_ids)
 
@@ -317,18 +327,9 @@ def validate_profile_concept_audit(
         raise RuleProfileError(REVIEW_REQUIRED, {"unqualified_concept_ids": unqualified})
 
 
-def resolve_registered_profile_path(
-    registry_path: Path,
-    profiles_dir: Path,
-    *,
-    ruleset_id: str | None = None,
-    ruleset_version: str | None = None,
-    alias: str | None = None,
-) -> Path:
-    """Resolve an approved profile file without interpreting competition names in Engine code."""
-    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+def _select_registered_profile_entry(registry, *, ruleset_id=None, ruleset_version=None, alias=None):
     entries = registry.get("profiles")
-    if registry.get("schema_version") != 1 or not isinstance(entries, list):
+    if registry.get("schema_version") != 1 or not isinstance(entries, list) or not 1 <= len(entries) <= 64:
         raise RuleProfileError(REVIEW_REQUIRED, {"reason": "MALFORMED_PROFILE_REGISTRY"})
     required_entry_fields = {
         "ruleset_id",
@@ -387,41 +388,40 @@ def resolve_registered_profile_path(
             {"matching_profile_ids": sorted(entry["profile_id"] for entry in matches)},
         )
 
-    entry = matches[0]
-    profile_path = (profiles_dir / entry["path"]).resolve()
-    if profile_path.parent != profiles_dir.resolve() or not profile_path.is_file():
-        raise RuleProfileError(
-            REVIEW_REQUIRED,
-            {"reason": "REGISTERED_PROFILE_FILE_UNAVAILABLE", "profile_id": entry["profile_id"]},
-        )
-    profile = json.loads(profile_path.read_text(encoding="utf-8"))
-    if profile.get("profile_id") != entry["profile_id"]:
-        raise RuleProfileError(
-            REVIEW_REQUIRED,
-            {"reason": "REGISTERED_PROFILE_ID_MISMATCH", "profile_id": entry["profile_id"]},
-        )
-    return profile_path
+    return matches[0]
 
 
-def load_registered_profile(
-    registry_path: Path,
-    profiles_dir: Path,
-    concepts_dir: Path,
-    *,
-    required_dimensions: frozenset[str],
-    ruleset_id: str | None = None,
-    ruleset_version: str | None = None,
-    alias: str | None = None,
-) -> ResolvedRuleProfile:
-    """Resolve, validate, snapshot, and freeze one registered rule profile."""
-    path = resolve_registered_profile_path(
-        registry_path,
-        profiles_dir.resolve(),
-        ruleset_id=ruleset_id,
-        ruleset_version=ruleset_version,
-        alias=alias,
-    )
-    return load_resolved_profile(path, concepts_dir, required_dimensions=required_dimensions)
+def _registered_profile_document(registry_path, profiles_dir, *, ruleset_id=None, ruleset_version=None, alias=None):
+    try:
+        with RegisteredProfileFiles(registry_path, profiles_dir) as files:
+            registry = files.registry()
+            entry = _select_registered_profile_entry(registry, ruleset_id=ruleset_id,
+                ruleset_version=ruleset_version, alias=alias)
+            path, profile = files.profile(entry["path"])
+            if profile.get("profile_id") != entry["profile_id"]:
+                raise RuleProfileError(REVIEW_REQUIRED, {"reason": "REGISTERED_PROFILE_ID_MISMATCH"})
+            return path, profile
+    except RuleProfileError:
+        raise
+    except ValueError:
+        raise RuleProfileError(REVIEW_REQUIRED, {"reason": "REGISTERED_PROFILE_FILE_UNAVAILABLE"}) from None
+
+
+def resolve_registered_profile_path(registry_path: Path, profiles_dir: Path, *,
+    ruleset_id: str | None = None, ruleset_version: str | None = None, alias: str | None = None) -> Path:
+    """Resolve a known profile using bounded reads without following caller links."""
+    path, _ = _registered_profile_document(registry_path, profiles_dir,
+        ruleset_id=ruleset_id, ruleset_version=ruleset_version, alias=alias)
+    return path
+
+
+def load_registered_profile(registry_path: Path, profiles_dir: Path, concepts_dir: Path, *,
+    required_dimensions: frozenset[str], ruleset_id: str | None = None,
+    ruleset_version: str | None = None, alias: str | None = None) -> ResolvedRuleProfile:
+    """Select and qualify the same bounded profile document, with no path reread."""
+    _, profile = _registered_profile_document(registry_path, profiles_dir,
+        ruleset_id=ruleset_id, ruleset_version=ruleset_version, alias=alias)
+    return _load_resolved_profile_document(profile, concepts_dir, required_dimensions=required_dimensions)
 
 
 def _qualified_concept_ids(concepts_dir: Path) -> set[str]:
@@ -459,7 +459,14 @@ def load_resolved_profile(
     required_dimensions: frozenset[str] = REQUIRED_V0_1_DIMENSIONS,
 ) -> ResolvedRuleProfile:
     """Validate a profile against qualified Concepts and freeze its resolved values."""
-    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    try:
+        profile = read_profile_json(profile_path)
+    except ValueError:
+        raise RuleProfileError(REVIEW_REQUIRED, {"reason": "PROFILE_FILE_UNAVAILABLE"}) from None
+    return _load_resolved_profile_document(profile, concepts_dir, required_dimensions=required_dimensions)
+
+
+def _load_resolved_profile_document(profile, concepts_dir, *, required_dimensions):
     if "custom_ruleset_id" in profile or "draft_id" in profile:
         raise RuleProfileError(
             REVIEW_REQUIRED, {"reason": "CUSTOM_PROFILE_REQUIRES_DRAFT_STORE_VALIDATION"}

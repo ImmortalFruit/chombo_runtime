@@ -9,6 +9,7 @@ from threading import RLock
 from uuid import uuid4
 
 from engine.application import ApplicationContext
+from engine.session_credentials import CredentialError
 from engine.application_schema import (INPUTS, STRING, INTEGER, BOOLEAN, SESSION_REF, REPLAY_REF, RULE_REFERENCE, POINT_DECIMAL, CONDITION_PLAYER,
     obj, array, nullable, enum, request_schema, validate, json_tree)
 from engine.navigator import NavigatorError, NavigatorSessionManager, StartPosition, StartRequest, _plain
@@ -112,13 +113,66 @@ class RuntimeApplication:
         self.refs = set()
         self.interactions = {}
         self.knowledge = LessonKnowledge(runtime.config["assets_dir"])
+        from engine.conversation_evidence import ConversationEvidence
+        self.conversation_evidence = ConversationEvidence(
+            runtime.config["assets_dir"], runtime.instance_id,
+            authorize=self._evidence_context_available, clock=clock)
         from engine.byok_dialogue import ByokDialogue
         self.byok = ByokDialogue(self, send_port)
+        from engine.conversation_session import ConversationSession
+        self.conversation_plans = ConversationSession(self.conversation_evidence, clock=clock, external_slots=self.byok.slots,
+            context_store=runtime.storage.conversation_contexts)
+        from engine.conversation_dispatch import ConversationDispatcher
+        from engine.conversation_legacy import LegacyTargetDelegate
+        legacy=LegacyTargetDelegate(self,lambda:self.conversation_dispatch.available())
+        self.conversation_dispatch = ConversationDispatcher(
+            self.conversation_plans, runtime.instance_id, self.evidence_context,legacy=legacy)
+        from engine.education_coordinator import EducationCoordinator
+        self.education = EducationCoordinator(runtime.config['assets_dir'],runtime.instance_id,clock=clock)
+        from engine.education_explanation_dispatch import EducationExplanationDispatcher
+        self.education_explanation_dispatch=EducationExplanationDispatcher(self.education,runtime.credentials,self.byok.slots)
+        self.conversation_plans.education_available=lambda:self.education._accepted()
+        from engine.search_dispatch import SearchDispatcher
+        self.search_dispatch=SearchDispatcher(runtime.instance_id,self.byok.slots,clock=clock)
+        from engine.conversation_search_dispatch import ConversationSearchDispatcher
+        self.conversation_search_dispatch=ConversationSearchDispatcher(self.conversation_dispatch,self.search_dispatch)
+        self.conversation_plans.search_available=lambda:self.conversation_search_dispatch.available()
+        from engine.search_grounding_dispatch import SearchGroundingDispatcher
+        self.search_grounding_dispatch=SearchGroundingDispatcher(self.conversation_search_dispatch.link)
         self.replay_id = None
         self.presentation = None
 
     def context(self, credential_binding=None):
         return ApplicationContext(self.owner, self.manager.conversations, frozenset(self.refs), credential_binding)
+
+    def evidence_context(self, credential_binding=None):
+        """Trusted internal context; callers cannot supply owner or capabilities."""
+        from engine.conversation_evidence import EvidenceContext
+        revision = 0
+        if credential_binding is not None:
+            provider, token = credential_binding
+            revision = self.runtime.credentials.check(token, provider)
+        return EvidenceContext(
+            self.context(credential_binding), self.runtime.instance_id,
+            configuration_revision=revision,
+            product_version=self.runtime.storage.store.producer['app_version'])
+
+    def _evidence_context_available(self, context):
+        # Private staged port, not a JSON operation or an expansion of 1.1.0.
+        # Browser callers cannot choose owners, installed Skills or generations.
+        if (context.application.owner_id != self.owner
+                or context.application.conversations is not self.manager.conversations
+                or context.skill_ids
+                or context.product_version != self.runtime.storage.store.producer['app_version']):
+            return False
+        binding = context.application.credential_binding
+        if binding is None:
+            return context.configuration_revision == 0
+        try:
+            self.runtime.credentials.check(binding[1], binding[0], context.configuration_revision)
+            return True
+        except (ValueError, CredentialError):
+            return False
 
     def issue_replay_request_scope(self):
         """Bound view/navigation retries without consuming durable request quota."""
@@ -152,6 +206,8 @@ class RuntimeApplication:
                 return "RESOURCE_NOT_FOUND"
             iid = request['input'].get('interaction_id')
             item = self.interactions.get(iid)
+            if item and item.get('conversation_delegate'):
+                return 'RESOURCE_NOT_FOUND'
             if item and item.get('binding') and item['binding'] != context.credential_binding:
                 return 'RESOURCE_NOT_FOUND'
             key = request["request_id"]
@@ -447,8 +503,8 @@ class RuntimeApplication:
             # arbitrary imported evaluation records remain rejected.
             candidate = strict_record_json(raw)
             own_evaluation = candidate.get("baseline_status") == "EVALUATION" and any(
-                strict_record_json(path.read_bytes()) == candidate
-                for path in m.store.records.glob("*.json") if not path.is_symlink())
+                strict_record_json(m.store._file_call('read', path) if m.store.files is not None else path.read_bytes()) == candidate
+                for path in m.store._paths(m.store.records))
             previous = m.allow_evaluation_records
             try:
                 m.allow_evaluation_records = own_evaluation
@@ -635,14 +691,14 @@ class RuntimeApplication:
         public["position_ref"] = {**ref.public_metadata(), "projection_digest": ref.projection_digest, "expires_at": ref.expires_at}
         return deepcopy(public)
 
-    def interaction(self, app, op, i, *, version="1.0.0", binding=None):
+    def interaction(self, app, op, i, *, version="1.0.0", binding=None, delegated=False):
         if op == "interaction.list":
             if i["runtime_instance_id"] != self.runtime.instance_id:
                 raise NavigatorError("INSTANCE_MISMATCH")
             return {"interactions": [self._interaction(iid) for iid, item in self.interactions.items()
-                                     if not item.get('binding') or item['binding'] == binding]}
+                                     if not item.get('conversation_delegate') and (not item.get('binding') or item['binding'] == binding)]}
         if op == "interaction.create" and version == "1.1.0":
-            return self._create_v11(app, i, binding=binding)
+            return self._create_v11(app, i, binding=binding,delegated=delegated)
 
         if op == "interaction.create":
             if i["runtime_instance_id"] != self.runtime.instance_id:
@@ -663,6 +719,8 @@ class RuntimeApplication:
             self.interactions[iid] = item
             return self._run(app, item)
         iid = i["interaction_id"]
+        if self.interactions.get(iid,{}).get("conversation_delegate") and not delegated:
+            raise NavigatorError("RESOURCE_NOT_FOUND")
         public = self._interaction(iid)
         item = self.interactions[iid]
         if version == "1.0.0" and "target" in public:
@@ -705,7 +763,7 @@ class RuntimeApplication:
             self.byok.prepare(item)
         return deepcopy(item["public"])
 
-    def _create_v11(self, app, inputs, *, binding=None):
+    def _create_v11(self, app, inputs, *, binding=None, delegated=False):
         i = deepcopy(inputs)
         if i["runtime_instance_id"] != self.runtime.instance_id:
             raise NavigatorError("INSTANCE_MISMATCH")
@@ -739,11 +797,13 @@ class RuntimeApplication:
                 "target": target, "knowledge_ref": reference,
                 "result": {"applied_concept_ids": reference["concept_ids"], "section": "学習内容", "text": content}}}
             self.interactions[iid] = item
+        if delegated:item["conversation_delegate"]=True
         item["channel"] = i["channel"]
         if i['channel'] == 'STANDALONE_BYOK':
             self.byok.bind(item, binding)
         if "question" in i:
-            item["question"] = i["question"]
+            from engine.byok_provider import PUBLIC_QUESTION
+            item["question"] = PUBLIC_QUESTION
         if i["channel"] == "STANDALONE_BYOK" and item["public"]["state"] == "COMPLETED":
             self.byok.prepare(item)
         return deepcopy(item["public"])

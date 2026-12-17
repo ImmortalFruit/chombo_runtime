@@ -1,4 +1,4 @@
 interface:
   display_name: "Chomboの半荘対局"
   short_description: "利用者一人とChombo三家で東南戦を対局"
-  default_prompt: "$hanchan-session で、使用する規則を確認してChomboとの半荘を開始してください。"
+  default_prompt: "$hanchan-session で、使用する規則を確認してChomboとの半荘を開始してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py hanchan-session を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

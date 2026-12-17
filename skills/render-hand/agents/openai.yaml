@@ -1,4 +1,4 @@
 interface:
   display_name: "Chomboの手牌図"
   short_description: "牌の簡略表記から手牌画像を生成"
-  default_prompt: "$render-hand で 11122s333p456m77z 2s の手牌図を作成してください。"
+  default_prompt: "$render-hand で 11122s333p456m77z 2s の手牌図を作成してください。 Chombo利用の実行は配布AGENTSの隔離契約を優先し、<workspace-python> -I -B engine/cli_launcher.py render-hand を使ってください。Skill本文の旧直接コマンドへ迂回せず、file入力は@select、出力先とportはlauncher割当、未対応hostやdirectory grantでは停止してください。"

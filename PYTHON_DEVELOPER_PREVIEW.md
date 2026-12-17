@@ -1,4 +1,4 @@
-# Chombo v0.5.2 Python Developer Preview
+# Chombo v0.5.3 Python Developer Preview
 
 既存EngineをPythonから直接利用するための開発者向け手順。安定SDK・APIの後方互換保証は提供しない。新しい麻雀規則、戦術、オンライン対戦、RMU新決勝の計算は追加しない。
 

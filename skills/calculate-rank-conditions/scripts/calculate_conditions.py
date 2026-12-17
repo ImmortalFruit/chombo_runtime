@@ -38,13 +38,26 @@ def main() -> int:
 
     try:
         if args.point_input:
+            from engine.application_schema import INPUTS, validate
             from engine.condition_points import calculate_point_conditions, CALCULATOR_VERSION
+            from engine.rule_inputs import RuleSelection, load_selected_profile
             from engine.runtime_storage import build_metadata
             if args.state or args.support_ref or args.aggregate_profile:
                 raise NavigatorError("INVALID_REQUEST")
             metadata = build_metadata(ROOT)
-            value = _strict_parse(args.point_input.read_bytes())
+            from engine.condition_file_input import read_condition_input
+            value = _strict_parse(read_condition_input(args.point_input))
+            validate(value, INPUTS["condition.points_query"])
+            try:
+                selected = load_selected_profile(RuleSelection(reference=value["rule_ref"]), route="match")
+            except RuleProfileError as error:
+                if any(issue.get("code") == "SNAPSHOT_MISMATCH"
+                       for issue in error.details.get("issues", ())):
+                    raise NavigatorError("SNAPSHOT_MISMATCH") from error
+                raise
             profile = load_match_profile(args.match_profile, ROOT / "concepts")
+            if (selected.profile_id, selected.snapshot_id) != (profile.profile_id, profile.snapshot_id):
+                raise NavigatorError("SNAPSHOT_MISMATCH")
             response = calculate_point_conditions(value, profile,
                 producer={"app_id": "chombo-condition-skill", "app_version": metadata["version"],
                           "build_revision": metadata["source_revision"], "engine_version": CALCULATOR_VERSION},

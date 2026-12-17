@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "default_multiple_ron_profile": "m_league_head_bump",
+  "rule_aliases": {"Mリーグ": "m-league-official-2026-09-08"},
+  "score_input_aliases": {
+    "method": [
+      {"value": "ron", "question_pattern": "ロン|(?<![a-z])ron(?![a-z])"},
+      {"value": "tsumo", "question_pattern": "ツモ|(?<![a-z])tsumo(?![a-z])"}
+    ],
+    "dealer": [
+      {"value": true, "question_pattern": "親|東家"},
+      {"value": false, "question_pattern": "子|南家|西家|北家"}
+    ]
+  },
+  "score_profiles": {
+    "m_league_2026": {"label": "Mリーグ", "question_pattern": "Mリーグ|m.?league"},
+    "general_red_kazoe_yakuman": {"label": "一般・切り上げあり", "question_pattern": "一般.*切(?:り)?上げ.*あり|切(?:り)?上げ.*あり"},
+    "saikouisen_classic_no_kiriage": {"label": "最高位戦クラシック", "question_pattern": "最高位戦クラシック"},
+    "aotenjo_numeric_v1": {"label": "青天井", "question_pattern": "青天井"}
+  }
+}

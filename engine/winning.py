@@ -58,6 +58,23 @@ REQUIRED_CONTEXT_FIELDS = (
     "riichi_missed_win",
 )
 
+BOOLEAN_CONTEXT_FIELDS = (
+    "concealed",
+    "riichi_established",
+    "double_riichi_established",
+    "ippatsu_right_active",
+    "same_turn_missed_win",
+    "riichi_missed_win",
+    "declared",
+)
+
+
+def _validate_boolean_context(context: Mapping[str, Any]) -> None:
+    """Established state is a boolean, never Python truthiness of user input."""
+    for field in BOOLEAN_CONTEXT_FIELDS:
+        if field in context and type(context[field]) is not bool:
+            raise ValueError(f"{field} must be a boolean")
+
 
 def _normalize_tile(tile: str) -> str:
     tile = tile.strip()
@@ -339,6 +356,7 @@ def _common_yaku(counts: tuple[int, ...], complete_forms: list[str], method: str
 def evaluate_yaku(
     completed_counts: tuple[int, ...], complete_forms: list[str], winning_tile: str, method: str, context: dict[str, Any]
 ) -> list[dict]:
+    _validate_boolean_context(context)
     winning_index = TILE_NAMES.index(winning_tile)
     common = _common_yaku(completed_counts, ["hand.complete.standard"], method, context)
     candidates: list[list[dict]] = []
@@ -371,6 +389,7 @@ def analyze_win(
     if method not in {"tsumo", "ron"}:
         raise ValueError("method must be tsumo or ron")
     context = dict(context or {})
+    _validate_boolean_context(context)
     winning_tile = _normalize_tile(winning_tile)
     before = analyze_hand(hand_before)
     if before["tile_count"] != 13:

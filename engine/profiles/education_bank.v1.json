@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "bank_version": "1.0.0",
+  "review_status": "REVIEWED",
+  "reviewed_content_sha256": "cffaf32ac9da9c2026a248ec39fa3405128e368414b795bd3eaf087df4e9aed9",
+  "approval_ref": "I53-05-engine-source-review-20261123",
+  "tile_category_source": "QUALIFIED_NORMAL_TILE_SET",
+  "shanten_items": [
+    {
+      "item_id": "shape-01",
+      "notation": "123m345p678s2234z"
+    },
+    {
+      "item_id": "shape-02",
+      "notation": "114477m2255p669s"
+    },
+    {
+      "item_id": "shape-03",
+      "notation": "19m19p19s1234566z"
+    },
+    {
+      "item_id": "shape-04",
+      "notation": "112233m445566p7s"
+    },
+    {
+      "item_id": "shape-05",
+      "notation": "246m357p468s1123z"
+    }
+  ]
+}

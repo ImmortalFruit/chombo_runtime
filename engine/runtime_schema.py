@@ -142,4 +142,14 @@ def openapi_document():
                     if route["security"]:
                         route["security"] = [{scheme: []}]
                 document["paths"][path.replace("/openai", "/" + provider)] = copied
+    from engine.conversation_contract import add_openapi
+    add_openapi(document)
+    from engine.search_contract import add_openapi as add_search
+    add_search(document)
+    from engine.conversation_search_contract import add_openapi as add_linked_search
+    add_linked_search(document)
+    from engine.search_grounding_contract import add_openapi as add_grounding
+    add_grounding(document)
+    from engine.education_explanation_contract import add_openapi as add_education_explanation
+    add_education_explanation(document)
     return document

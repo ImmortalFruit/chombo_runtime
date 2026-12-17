@@ -97,7 +97,7 @@ def _evaluation_point(request: Mapping[str, Any]) -> str:
 
 
 def _fixed_constraints(request: Mapping[str, Any]) -> dict[str, Any]:
-    constraints = deepcopy(dict(request.get("input_constraints", {})))
+    constraints = _plain(request.get("input_constraints", {}))
     constraints.pop("allowed_result_kinds", None)
     return constraints
 

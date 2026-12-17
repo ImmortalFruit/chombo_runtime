@@ -109,6 +109,12 @@ class SessionCredentials:
             raise CredentialError('PROVIDER_CONFIGURATION_CHANGED')
         return status['config_revision']
 
+    def deadline(self,token,provider,revision):
+        """Trusted non-secret lease bound; never returned by credential HTTP."""
+        with self.lock:
+            self.check(token,provider,revision)
+            return self.sessions[token]['expires']
+
     def use(self, token, provider, revision):
         """Only the outbound adapter calls this immediately before transport."""
         with self.lock:

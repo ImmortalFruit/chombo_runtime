@@ -237,7 +237,8 @@ def calculate_condition_documents(
 
 
 def load_document_path(path: Path, expected_kind: str) -> Mapping[str, Any]:
-    document = load_condition_document(path.read_bytes())
+    from engine.condition_file_input import read_condition_input
+    document = load_condition_document(read_condition_input(path))
     if document["document_kind"] != expected_kind:
         raise ConditionDocumentError(
             "UNSUPPORTED_SCHEMA", document["document_kind"], "",

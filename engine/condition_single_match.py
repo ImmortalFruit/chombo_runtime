@@ -94,7 +94,7 @@ def _validate_inputs(
     return by_participant, by_seat
 
 
-def _score_inputs(profile: ResolvedRuleProfile, method: str, dealer: bool) -> tuple[dict[str, int], ...]:
+def _score_inputs(profile: ResolvedRuleProfile, method: str, dealer: bool, *, score_maximum: int | None = None) -> tuple[dict[str, int], ...]:
     """Enumerate the qualified discrete fu/han result lattice.
 
     Twenty-fu is a tsumo-only shape and seven-pairs starts at 25 fu / two han.
@@ -103,7 +103,34 @@ def _score_inputs(profile: ResolvedRuleProfile, method: str, dealer: bool) -> tu
     """
 
     limit = profile.value("scoring.limit_and_rounding")
-    maximum_yakuman = int(limit.get("maximum_multiple_yakuman", 1))
+    maximum_yakuman = limit.get("maximum_multiple_yakuman")
+    if maximum_yakuman is None:
+        catalog = profile.value("yaku.yakuman_catalog_and_values")
+        maximum_yakuman = catalog.get("maximum_multiple")
+        if (maximum_yakuman is None
+                and catalog.get("catalog") == "qualified_yakuman_12_v1"
+                and catalog.get("catalog_size") == 12
+                and catalog.get("combine_distinct_yakuman") is True
+                and catalog.get("special_double_yakuman") is False):
+            # Derived legal single-win ceiling for this exact qualified catalog,
+            # not a newly imposed M-league rule cap. See the proof and four-unit
+            # Engine witness in docs/operations/v0.5.3-bugs-366-372.md.
+            maximum_yakuman = 4
+        if (maximum_yakuman is None and catalog.get("combine_distinct_yakuman") is False
+                and catalog.get("special_double_yakuman") is False):
+            maximum_yakuman = 1
+    if score_maximum is not None:
+        unit = _calculate_profile_score(
+            profile, {"fu": 0, "han": 0, "yakuman_units": 1}, method, dealer,
+        )["winner_base_receipt"]
+        bounded_units = score_maximum // unit
+        maximum_yakuman = bounded_units if maximum_yakuman is None else min(maximum_yakuman, bounded_units)
+    if maximum_yakuman is None:
+        _fail("RULES_INCOMPLETE", "/match_rule_ref", "YAKUMAN_SEARCH_BOUND_UNRESOLVED")
+    # This is a resource ceiling, never a rule cap or evidence of completeness.
+    if maximum_yakuman > 4096:
+        raise CandidateError("INDETERMINATE_LIMIT", "/input_constraints/score_bounds",
+                             "SCORE_LATTICE_LIMIT_REACHED")
     raw: list[dict[str, int]] = []
     for fu in (20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110):
         if fu == 20 and method != "tsumo":
@@ -212,7 +239,9 @@ def _project_frame(
         method = semantic["method"]
         discarder = by_participant[semantic["payer_participant_ids"][0]] if method == "ron" else None
         variants = []
-        for score_input in _score_inputs(profile, method, winner is match.dealer):
+        bounds = bundle.request.get("input_constraints", {}).get("score_bounds")
+        for score_input in _score_inputs(profile, method, winner is match.dealer,
+                                        score_maximum=bounds["maximum"] if bounds else None):
             score = _calculate_profile_score(
                 profile, score_input, method, winner is match.dealer,
             )

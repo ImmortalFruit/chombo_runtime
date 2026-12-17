@@ -18,6 +18,7 @@ import re
 from types import MappingProxyType
 from typing import Any, Iterable, Mapping
 from uuid import UUID
+from engine.condition_schema_assets import ConditionSchemaAssets
 
 
 FORMAT_VERSION = "1.0.0"
@@ -508,10 +509,22 @@ def load_schema_catalog(root: Path | None = None) -> Mapping[str, Mapping[str, A
     """Load the six published schemas and verify their identity tuple."""
     directory = root or Path(__file__).with_name("schemas")
     catalog = {}
-    for kind, schema_id in SCHEMA_IDS.items():
-        name = schema_id.rsplit("/", 1)[-1]
-        schema = json.loads((directory / name).read_text(encoding="utf-8"))
-        if schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema" or schema.get("$id") != schema_id:
-            _fail("UNSUPPORTED_SCHEMA", kind, "", "SCHEMA_CATALOG_ID_MISMATCH")
-        catalog[kind] = MappingProxyType(schema)
+    assets = None
+    try:
+        try:
+            assets = ConditionSchemaAssets(directory)
+        except (OSError, ValueError, TypeError):
+            _fail("UNSUPPORTED_SCHEMA", None, "", "SCHEMA_CATALOG_UNAVAILABLE")
+        for kind, schema_id in SCHEMA_IDS.items():
+            name = schema_id.rsplit("/", 1)[-1]
+            try:
+                schema = assets.read(name)
+            except (OSError, ValueError, TypeError):
+                _fail("UNSUPPORTED_SCHEMA", kind, "", "SCHEMA_CATALOG_UNAVAILABLE")
+            if schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema" or schema.get("$id") != schema_id:
+                _fail("UNSUPPORTED_SCHEMA", kind, "", "SCHEMA_CATALOG_ID_MISMATCH")
+            catalog[kind] = MappingProxyType(schema)
+    finally:
+        if assets is not None:
+            assets.close()
     return MappingProxyType(catalog)

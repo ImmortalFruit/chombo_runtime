@@ -19,30 +19,7 @@ from engine.scoring import (  # noqa: E402
 )
 
 
-def score_declaration(result: dict) -> str:
-    """Format the conventional spoken score, retaining the honba transition."""
-    inputs = result["input"]
-    base = result["base_payments"]
-    total = result["total_payments"]
-    has_honba = inputs["honba_count"] > 0
-    if inputs["method"] == "ron":
-        before, after = base["discarder"], total["discarder"]
-        return f"{before}は{after}" if has_honba else str(after)
-    if inputs["dealer"]:
-        before, after = base["each_non_winner"], total["each_non_winner"]
-        return f"{before}は{after}オール" if has_honba else f"{after}オール"
-    before = f'{base["each_non_dealer"]}・{base["dealer"]}'
-    after = f'{total["each_non_dealer"]}・{total["dealer"]}'
-    return f"{before}は{after}" if has_honba else after
-
-
-def add_score_declarations(result: dict) -> dict:
-    if "candidates" in result:
-        for candidate in result["candidates"]:
-            candidate["score"]["score_declaration"] = score_declaration(candidate["score"])
-    else:
-        result["score_declaration"] = score_declaration(result)
-    return result
+from engine.scoring_presentation import score_declaration, add_score_declarations
 
 
 def main() -> int:

@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class HandAppServer(ThreadingHTTPServer):
     """Serve one play session or one already-projected replay document."""
+    # Browser asset loads and API polls can burst before the accept loop runs.
+    request_queue_size = 128
+
 
     def __init__(
         self,

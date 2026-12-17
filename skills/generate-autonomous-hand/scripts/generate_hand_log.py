@@ -67,7 +67,7 @@ def main() -> int:
 
     try:
         summary = generate(seed, output, selection=selection_from_arguments(args), force=args.force)
-    except (FileExistsError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
 

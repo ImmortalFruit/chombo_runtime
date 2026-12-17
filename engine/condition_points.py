@@ -10,7 +10,7 @@ from engine.application_schema import INPUTS, validate
 from engine.condition_documents import ConditionBundle
 from engine.condition_form import _hash, prepare_state, selected_profile
 from engine.condition_limits import SearchBudget, SearchLimitReached
-from engine.condition_single_match import _project_frame, _validate_inputs
+from engine.condition_single_match import SingleMatchConditionError, _project_frame, _validate_inputs
 from engine.condition_skill import match_from_condition_state, qualified_concept_ids
 from engine.final_points import calculate_final_points
 from engine.match_state import MatchEndDecision, MatchEndResult
@@ -23,7 +23,7 @@ POINT_CONCEPT_IDS = (
     "game.condition.reachability", "game.condition.candidate_dominance",
     "game.condition.aggregate_profile.value_and_addition",
 )
-CALCULATOR_VERSION = "chombo.point-conditions.v0.5.2"
+CALCULATOR_VERSION = "chombo.point-conditions.v0.5.3"
 POLICY = "EXACT_SUM_NO_EXTRA_ADJUSTMENTS"
 
 
@@ -122,6 +122,10 @@ def calculate_point_conditions(inputs, profile, *, producer, qualified_concepts,
         result.update(status="ACHIEVABLE" if candidates else "UNREACHABLE", reason_code=None, candidates=candidates,
                       complete_search_evidence={"search_complete": True, "candidate_set_digest": _hash(candidates),
                                                 "scope": "INPUT_HAND_ENDING_MATCH_ONLY"})
+    except SingleMatchConditionError as error:
+        if error.code != "RULES_INCOMPLETE":
+            raise
+        result.update(status=error.code, reason_code=error.reason)
     except (SearchLimitReached, CandidateError) as error:
         if isinstance(error, CandidateError) and error.code != "INDETERMINATE_LIMIT":
             raise

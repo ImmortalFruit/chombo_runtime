@@ -1,4 +1,5 @@
 """Fixed-host BYOK adapters. No SDK retries, proxies, redirects, tools or history."""
+from copy import deepcopy
 import hashlib
 import http.client
 import ssl
@@ -8,6 +9,9 @@ import time
 from engine.byok_contract import ProviderFailure, canonical
 from engine.rule_drafts import strict_json
 from engine.session_credentials import CredentialError
+from engine.security_ports import PayloadSeals, SecurityFailure
+
+PUBLIC_QUESTION = "Explain only the supplied qualified facts for the selected target."
 
 MODELS = {'openai': 'gpt-4.1-mini-2025-04-14', 'anthropic': 'claude-haiku-5-5',
           'google': 'gemini-3.8-flash'}
@@ -21,10 +25,12 @@ INSTRUCTION = ('Select only relevant supplied facts and their allowed template. 
 
 class ProviderAdapter:
     models = MODELS
+    allow_reasoning_items = False
 
     def __init__(self, credentials, transport=None):
         self.credentials = credentials
         self.transport = transport or self._https
+        self.seals = PayloadSeals()
 
     def prepare(self, provider, question, facts):
         schema = {'type': 'object', 'properties': {
@@ -34,7 +40,8 @@ class ProviderAdapter:
                 'template_id': {'type': 'string', 'enum': sorted({f['template_id'] for f in facts})}},
                 'required': ['fact_id', 'template_id'], 'additionalProperties': False}}},
             'required': ['decision', 'blocks'], 'additionalProperties': False}
-        content = canonical({'question': question, 'facts': facts}).decode()
+        # The selected typed target supplies the purpose; raw input never leaves.
+        content = canonical({'question': PUBLIC_QUESTION, 'facts': facts}).decode()
         model = MODELS[provider]
         if provider == 'openai':
             payload = dict(model=model, instructions=INSTRUCTION, input=content, store=False, stream=False,
@@ -48,11 +55,22 @@ class ProviderAdapter:
                            background=False, generation_config={'max_output_tokens': 2048, 'thinking_level': 'minimal', 'thinking_summaries': 'none'},
                            response_format={'type': 'text', 'mime_type': 'application/json', 'schema': schema})
         host, path = DESTINATIONS[provider]
-        return dict(provider=provider, model=model, endpoint='https://' + host + path, payload=payload,
-                    payload_digest=hashlib.sha256(canonical(payload)).hexdigest())
+        return self.seals.register(dict(provider=provider, model=model, endpoint='https://' + host + path, payload=payload,
+                    payload_digest=hashlib.sha256(canonical(payload)).hexdigest()))
 
     def send(self, preview, token, attempt, timeout):
-        provider = preview['provider']
+        try:
+            core = deepcopy({key: preview[key] for key in ('provider', 'model', 'endpoint', 'payload', 'payload_digest')})
+            provider = core['provider']
+            host, path = DESTINATIONS[provider]
+            if (core['endpoint'] != 'https://' + host + path or core['model'] != self.models[provider]
+                    or core['payload_digest'] != hashlib.sha256(canonical(core['payload'])).hexdigest()
+                    or type(timeout) not in (int, float) or not 0 < timeout <= 60):
+                raise SecurityFailure()
+            body = canonical(core['payload'])
+            self.seals.consume(core, attempt)
+        except (KeyError, TypeError, ValueError, RecursionError):
+            raise ProviderFailure('SEND_PREVIEW_CONFLICT') from None
         try:
             secret = self.credentials.use(token, provider, preview['config_revision'])
         except CredentialError as error:
@@ -65,14 +83,19 @@ class ProviderAdapter:
         else:
             headers.update({'x-goog-api-key': secret, 'Api-Revision': '2026-05-20'})
         try:
-            raw = self.transport(provider, canonical(preview['payload']), headers, attempt, timeout)
-            if len(raw) > 1048576:
+            if secret.encode('utf-8') in body:raise ProviderFailure('QUESTION_PRIVATE_INPUT')
+            raw = self.transport(provider, body, headers, attempt, timeout)
+            if type(raw) is not bytes or len(raw) > 1048576 or secret.encode('utf-8') in raw:
                 raise ProviderFailure('OUTPUT_INVALID', 'STARTED')
             value = strict_json(raw)
             if provider == 'openai':
-                if value.get('status') != 'completed' or len(value['output']) != 1:
+                output=value['output']
+                if self.allow_reasoning_items:
+                    if type(output) is not list or any(type(item) is not dict or item.get('type') not in ('message','reasoning') for item in output):raise ValueError()
+                    output=[item for item in output if item['type']=='message']
+                if value.get('status') != 'completed' or len(output) != 1:
                     raise ValueError()
-                message = value['output'][0]
+                message = output[0]
                 if message.get('type') != 'message' or message.get('status') != 'completed':
                     raise ValueError()
                 content = message['content']
@@ -107,10 +130,14 @@ class ProviderAdapter:
             headers.clear()
             secret = None
 
+    def close(self):
+        self.seals.close()
+
     @staticmethod
-    def _https(provider, body, headers, attempt, timeout):
+    def _https(provider, body, headers, attempt, timeout, *, connection_factory=None):
         host, path = DESTINATIONS[provider]
-        connection = http.client.HTTPSConnection(host, timeout=min(10, timeout), context=ssl.create_default_context())
+        connection = (connection_factory(host, min(10, timeout)) if connection_factory else
+                      http.client.HTTPSConnection(host, timeout=min(10, timeout), context=ssl.create_default_context()))
         deadline = time.monotonic() + timeout
         with attempt.lock:
             if attempt.cancelled.is_set():

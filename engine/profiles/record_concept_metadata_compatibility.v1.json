@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "catalog_id": "chombo.record_concept_metadata_compatibility.v1",
+  "entries": [
+    {
+      "path": "concepts/match-end-conditions.json",
+      "concept_ids": [
+        "game.match.end.continuation",
+        "game.match.end.exceptional",
+        "game.match.end.final_deposit",
+        "game.match.end.input",
+        "game.match.end.result",
+        "game.match.end.scheduled",
+        "game.match.extension"
+      ],
+      "current_digest": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+      "compatible_digests": [
+        "sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c"
+      ],
+      "semantic_digest": "sha256:8178d6d4cde72ef222cef36f83d60cd50aa7005e7d7b235134189ce96a6628fb",
+      "verification_id": "chombo.v053.match_end_approval_scope_metadata",
+      "approval_catalog": {
+        "path": "engine/profiles/custom_rule_approval.v1.json",
+        "id": "custom_rule_approval.v1",
+        "version": "1",
+        "current_digest": "sha256:db94fe2986c09ef1fbac40cf24eefcd234ee45432575d81306ba6190c8661072",
+        "compatible_digests": [
+          "sha256:8a2b04b420eb85ec81714389933583b32e18747594866bc2e4fe8abae3fc12c9"
+        ]
+      }
+    }
+  ]
+}

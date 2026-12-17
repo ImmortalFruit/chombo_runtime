@@ -179,6 +179,14 @@ def _action_data(action: Action) -> dict[str, Any]:
     return {"action_id": action.action_id, "kind": action.kind.value, "actor": action.actor.value, "tile_ids": list(action.tile_ids), "claimed_tile_id": action.claimed_tile_id, "target_seat": action.target_seat.value if action.target_seat else None, "target_meld_index": action.target_meld_index}
 
 
+def _action_concept_id(action: Action) -> str:
+    """Resolve qualified draw/discard references without reclassifying other actions."""
+    return {
+        ActionKind.DRAW: "game.hand.action.draw",
+        ActionKind.DISCARD: "game.hand.action.discard",
+    }.get(action.kind, f"game.hand.tile_flow.{action.kind.value}")
+
+
 def _public_state(state: GameState, *, reveal_ura: bool = False) -> dict[str, Any]:
     """Return the observer-neutral public table state used by v0.1 viewers."""
     players = state.players_by_seat
@@ -522,7 +530,7 @@ def run_autonomous_hand(seed: int, profile: ResolvedRuleProfile, *, hand_id: str
                 profile=profile,
             )
             public_delta, authoritative_delta = _event_deltas(state, transition.state)
-            last_event = _event(events, HandEventKind.ACTION_APPLIED, actor=action.actor, cause=last_event.event_id, public={**_action_data(action), **public_delta}, authoritative=authoritative_delta, concepts=(f"game.hand.tile_flow.{action.kind.value}",))
+            last_event = _event(events, HandEventKind.ACTION_APPLIED, actor=action.actor, cause=last_event.event_id, public={**_action_data(action), **public_delta}, authoritative=authoritative_delta, concepts=(_action_concept_id(action),))
             if action.kind is ActionKind.TSUMO:
                 terminal = (HandEndReason.TSUMO, (action.actor,), None, {action.actor: scores[action.actor]})
                 break

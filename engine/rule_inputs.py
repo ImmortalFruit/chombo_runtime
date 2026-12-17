@@ -8,6 +8,7 @@ from typing import Mapping, Any
 
 from engine.rule_drafts import DraftStore, DraftValidator, new_draft, strict_json
 from engine.rule_profiles import ResolvedRuleProfile, RuleProfileError, _freeze, resolve_registered_profile_path
+from engine.direct_profile_file import read_profile_json as _read_reference_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,5 +61,5 @@ def add_rule_arguments(parser: argparse.ArgumentParser) -> None:
 
 def selection_from_arguments(args: argparse.Namespace) -> RuleSelection:
     return RuleSelection(args.rule_alias,
-                         strict_json(args.rule_ref.read_bytes()) if args.rule_ref else None,
+                         _read_reference_file(args.rule_ref) if args.rule_ref else None,
                          args.rule_store)

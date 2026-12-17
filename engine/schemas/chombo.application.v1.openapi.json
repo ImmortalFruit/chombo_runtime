@@ -1912,6 +1912,12 @@
               "declared": {
                 "type": "boolean"
               },
+              "win_before_first_discard": {
+                "type": "boolean"
+              },
+              "win_on_uninterrupted_first_draw": {
+                "type": "boolean"
+              },
               "concealed_triplet_or_quad_count": {
                 "type": "integer",
                 "minimum": 0,
@@ -1951,6 +1957,24 @@
                 },
                 "maxItems": 4096
               },
+              "dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "ura_dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
               "fixed_melds": {
                 "type": "array",
                 "items": {
@@ -1964,6 +1988,12 @@
                         "maxLength": 16384
                       },
                       "maxItems": 4096
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "included_in_hand": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -1983,6 +2013,170 @@
           "win_tile",
           "method",
           "context"
+        ],
+        "additionalProperties": false
+      },
+      "hand.score.input": {
+        "type": "object",
+        "properties": {
+          "notation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "win_tile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "ron",
+              "tsumo"
+            ]
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "concealed": {
+                "type": "boolean"
+              },
+              "riichi_established": {
+                "type": "boolean"
+              },
+              "double_riichi_established": {
+                "type": "boolean"
+              },
+              "ippatsu_right_active": {
+                "type": "boolean"
+              },
+              "same_turn_missed_win": {
+                "type": "boolean"
+              },
+              "riichi_missed_win": {
+                "type": "boolean"
+              },
+              "declared": {
+                "type": "boolean"
+              },
+              "win_before_first_discard": {
+                "type": "boolean"
+              },
+              "win_on_uninterrupted_first_draw": {
+                "type": "boolean"
+              },
+              "concealed_triplet_or_quad_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "quad_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "prevailing_wind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "seat_wind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "winning_event": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "player": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "own_discards": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "ura_dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "fixed_melds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      "maxItems": 4096
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "included_in_hand": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tiles"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 4096
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "profile_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "dealer": {
+            "type": "boolean"
+          },
+          "honba_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "notation",
+          "win_tile",
+          "method",
+          "context",
+          "profile_id",
+          "dealer",
+          "honba_count"
         ],
         "additionalProperties": false
       },
@@ -2021,7 +2215,11 @@
             "maxItems": 4096
           },
           "multiple_ron_profile": {
-            "$ref": "chombo.multiple_ron_profile.v1.schema.json"
+            "type": "string",
+            "enum": [
+              "m_league_head_bump",
+              "ema_multiple_winners"
+            ]
           }
         },
         "required": [
@@ -3452,6 +3650,35 @@
         ],
         "additionalProperties": false
       },
+      "hand.score.request": {
+        "type": "object",
+        "properties": {
+          "contract_id": {
+            "const": "chombo.application"
+          },
+          "contract_version": {
+            "const": "1.0.0"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+          },
+          "operation": {
+            "const": "hand.score"
+          },
+          "input": {
+            "$ref": "#/components/schemas/hand.score.input"
+          }
+        },
+        "required": [
+          "contract_id",
+          "contract_version",
+          "request_id",
+          "operation",
+          "input"
+        ],
+        "additionalProperties": false
+      },
       "hand.resolve_ron.request": {
         "type": "object",
         "properties": {
@@ -3610,10 +3837,6 @@
         "not": {},
         "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
       },
-      "hand.render.result": {
-        "not": {},
-        "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
-      },
       "operation.read.result": {
         "not": {},
         "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
@@ -3671,18 +3894,6 @@
         "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
       },
       "condition.calculate.result": {
-        "not": {},
-        "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
-      },
-      "hand.win.result": {
-        "not": {},
-        "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
-      },
-      "hand.resolve_ron.result": {
-        "not": {},
-        "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
-      },
-      "score.calculate.result": {
         "not": {},
         "description": "未接続。成功結果型は接続時に既存結果から具体化する。"
       },
@@ -3824,6 +4035,9 @@
             "$ref": "#/components/schemas/hand.win.request"
           },
           {
+            "$ref": "#/components/schemas/hand.score.request"
+          },
+          {
             "$ref": "#/components/schemas/hand.resolve_ron.request"
           },
           {
@@ -3963,6 +4177,9 @@
           },
           {
             "$ref": "#/components/schemas/v1_1.hand.win.request"
+          },
+          {
+            "$ref": "#/components/schemas/v1_1.hand.score.request"
           },
           {
             "$ref": "#/components/schemas/v1_1.hand.resolve_ron.request"
@@ -5201,6 +5418,55 @@
           }
         ]
       },
+      "hand.win.result": {
+        "type": "object",
+        "description": "Qualified deterministic Engine result; no model prose or caller authority."
+      },
+      "hand.score.result": {
+        "type": "object",
+        "description": "Qualified deterministic Engine result; no model prose or caller authority."
+      },
+      "hand.resolve_ron.result": {
+        "type": "object",
+        "description": "Qualified deterministic Engine result; no model prose or caller authority."
+      },
+      "score.calculate.result": {
+        "type": "object",
+        "description": "Qualified deterministic Engine result; no model prose or caller authority."
+      },
+      "hand.render.result": {
+        "type": "object",
+        "properties": {
+          "media_type": {
+            "type": "string",
+            "enum": [
+              "image/png"
+            ]
+          },
+          "image_base64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2097152
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "media_type",
+          "image_base64",
+          "width",
+          "height"
+        ],
+        "additionalProperties": false
+      },
       "Response": {
         "oneOf": [
           {
@@ -5467,6 +5733,1130 @@
               },
               "data": {
                 "$ref": "#/components/schemas/hand.analyze.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.0.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.render"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.render.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.0.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.resolve_ron"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.resolve_ron.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.0.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.score"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.score.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.0.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.win"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.win.result"
               },
               "error": {
                 "type": "null"
@@ -6029,6 +7419,287 @@
               },
               "data": {
                 "$ref": "#/components/schemas/position.snapshot.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.0.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "score.calculate"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/score.calculate.result"
               },
               "error": {
                 "type": "null"
@@ -6675,6 +8346,1130 @@
                 ]
               },
               "operation": {
+                "const": "hand.render"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.render.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.1.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.resolve_ron"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.resolve_ron.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.1.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.score"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.score.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.1.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "hand.win"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/hand.win.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.1.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
                 "const": "position.analyze"
               },
               "meta": {
@@ -7198,6 +9993,287 @@
               },
               "data": {
                 "$ref": "#/components/schemas/position.snapshot.result"
+              },
+              "error": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "contract_id",
+              "contract_version",
+              "request_id",
+              "operation",
+              "meta",
+              "status",
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contract_id": {
+                "const": "chombo.application"
+              },
+              "contract_version": {
+                "const": "1.1.0"
+              },
+              "request_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operation": {
+                "const": "score.calculate"
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "engine_version": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "rule_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "MATCH"
+                            ]
+                          },
+                          "profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "profile_id",
+                          "snapshot_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "applied_concept_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16384
+                    },
+                    "maxItems": 4096
+                  },
+                  "position_ref": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "session_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "lineage_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "checkpoint_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "event_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "observer_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subject_seat": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 16384
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "conversation_ref_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "source_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "hand_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "mode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "observer_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "requested_subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_profile_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "rule_snapshot_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "event_sequence": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "projection_digest": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 16384
+                          }
+                        },
+                        "required": [
+                          "session_id",
+                          "lineage_id",
+                          "checkpoint_id",
+                          "event_id",
+                          "observer_seat",
+                          "subject_seat",
+                          "conversation_ref_id",
+                          "source_kind",
+                          "record_id",
+                          "hand_id",
+                          "mode",
+                          "observer_kind",
+                          "requested_subject",
+                          "rule_profile_id",
+                          "rule_snapshot_id",
+                          "event_sequence",
+                          "projection_digest",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "engine_version",
+                  "rule_ref",
+                  "applied_concept_ids",
+                  "position_ref"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SUCCEEDED"
+                ]
+              },
+              "data": {
+                "$ref": "#/components/schemas/score.calculate.result"
               },
               "error": {
                 "type": "null"
@@ -10935,6 +14011,12 @@
               "declared": {
                 "type": "boolean"
               },
+              "win_before_first_discard": {
+                "type": "boolean"
+              },
+              "win_on_uninterrupted_first_draw": {
+                "type": "boolean"
+              },
               "concealed_triplet_or_quad_count": {
                 "type": "integer",
                 "minimum": 0,
@@ -10974,6 +14056,24 @@
                 },
                 "maxItems": 4096
               },
+              "dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "ura_dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
               "fixed_melds": {
                 "type": "array",
                 "items": {
@@ -10987,6 +14087,12 @@
                         "maxLength": 16384
                       },
                       "maxItems": 4096
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "included_in_hand": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -11038,6 +14144,199 @@
         ],
         "additionalProperties": false
       },
+      "v1_1.hand.score.input": {
+        "type": "object",
+        "properties": {
+          "notation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "win_tile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "ron",
+              "tsumo"
+            ]
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "concealed": {
+                "type": "boolean"
+              },
+              "riichi_established": {
+                "type": "boolean"
+              },
+              "double_riichi_established": {
+                "type": "boolean"
+              },
+              "ippatsu_right_active": {
+                "type": "boolean"
+              },
+              "same_turn_missed_win": {
+                "type": "boolean"
+              },
+              "riichi_missed_win": {
+                "type": "boolean"
+              },
+              "declared": {
+                "type": "boolean"
+              },
+              "win_before_first_discard": {
+                "type": "boolean"
+              },
+              "win_on_uninterrupted_first_draw": {
+                "type": "boolean"
+              },
+              "concealed_triplet_or_quad_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "quad_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "prevailing_wind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "seat_wind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "winning_event": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "player": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              },
+              "own_discards": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "ura_dora_indicators": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16384
+                },
+                "maxItems": 4096
+              },
+              "fixed_melds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16384
+                      },
+                      "maxItems": 4096
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "included_in_hand": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "tiles"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 4096
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "profile_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "dealer": {
+            "type": "boolean"
+          },
+          "honba_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "notation",
+          "win_tile",
+          "method",
+          "context",
+          "profile_id",
+          "dealer",
+          "honba_count"
+        ],
+        "additionalProperties": false
+      },
+      "v1_1.hand.score.request": {
+        "type": "object",
+        "properties": {
+          "contract_id": {
+            "const": "chombo.application"
+          },
+          "contract_version": {
+            "const": "1.1.0"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+          },
+          "operation": {
+            "const": "hand.score"
+          },
+          "input": {
+            "$ref": "#/components/schemas/v1_1.hand.score.input"
+          }
+        },
+        "required": [
+          "contract_id",
+          "contract_version",
+          "request_id",
+          "operation",
+          "input"
+        ],
+        "additionalProperties": false
+      },
       "v1_1.hand.resolve_ron.input": {
         "type": "object",
         "properties": {
@@ -11073,7 +14372,11 @@
             "maxItems": 4096
           },
           "multiple_ron_profile": {
-            "$ref": "chombo.multiple_ron_profile.v1.schema.json"
+            "type": "string",
+            "enum": [
+              "m_league_head_bump",
+              "ema_multiple_winners"
+            ]
           }
         },
         "required": [
@@ -11448,24 +14751,32 @@
         "input_type": "hand.render.input",
         "result_type": "hand.render.result",
         "type_version": "1.0.0",
-        "available": false,
-        "reason_code": "CAPABILITY_UNAVAILABLE"
+        "available": true,
+        "reason_code": null
       },
       {
         "operation": "hand.resolve_ron",
         "input_type": "hand.resolve_ron.input",
         "result_type": "hand.resolve_ron.result",
         "type_version": "1.0.0",
-        "available": false,
-        "reason_code": "CAPABILITY_UNAVAILABLE"
+        "available": true,
+        "reason_code": null
+      },
+      {
+        "operation": "hand.score",
+        "input_type": "hand.score.input",
+        "result_type": "hand.score.result",
+        "type_version": "1.0.0",
+        "available": true,
+        "reason_code": null
       },
       {
         "operation": "hand.win",
         "input_type": "hand.win.input",
         "result_type": "hand.win.result",
         "type_version": "1.0.0",
-        "available": false,
-        "reason_code": "CAPABILITY_UNAVAILABLE"
+        "available": true,
+        "reason_code": null
       },
       {
         "operation": "interaction.authorize_send",
@@ -11680,8 +14991,8 @@
         "input_type": "score.calculate.input",
         "result_type": "score.calculate.result",
         "type_version": "1.0.0",
-        "available": false,
-        "reason_code": "CAPABILITY_UNAVAILABLE"
+        "available": true,
+        "reason_code": null
       },
       {
         "operation": "session.action",

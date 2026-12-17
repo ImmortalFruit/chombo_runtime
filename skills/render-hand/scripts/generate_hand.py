@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import random
 import re
 from dataclasses import dataclass
@@ -190,19 +191,23 @@ def random_hand(expression: str, rng: random.Random | None = None) -> Hand | Non
     return Hand([Tile(asset_name(s, d), s, 5 if d == "0" else int(d)) for s, d in chosen], [])
 
 
-def tile_image(tile: Tile, asset_dir: Path) -> Image.Image:
+def tile_image(tile: Tile, asset_dir: Path, *, read_asset=None) -> Image.Image:
     asset = "facedown" if tile.asset is None else tile.asset
-    image = Image.open(asset_dir / f"{asset}.png").convert("RGBA")
+    source = asset_dir / f"{asset}.png" if read_asset is None else io.BytesIO(read_asset(asset))
+    with Image.open(source) as original:
+        if read_asset is not None and (original.format != "PNG" or original.width * original.height > 2000000):
+            raise ValueError("描画用牌画像を確認できません。")
+        image = original.convert("RGBA")
     return image.rotate(90, expand=True) if tile.rotated else image
 
 
-def render(hand: Hand, output: Path) -> None:
-    asset_dir = Path(__file__).resolve().parents[1] / "assets" / "mahjong-tiles"
+def render_image(hand: Hand, *, read_asset=None) -> Image.Image:
+    asset_dir = Path(__file__).resolve().parents[1] / "assets" / "mahjong-tiles" if read_asset is None else None
     # Do not keep an empty concealed group. Otherwise a hand containing only
     # f(...) is treated as though its first meld followed concealed tiles and
     # receives an unnecessary 40 px leading gap.
     groups = ([hand.concealed] if hand.concealed else []) + hand.melds
-    loaded = [[(tile, tile_image(tile, asset_dir)) for tile in group] for group in groups]
+    loaded = [[(tile, tile_image(tile, asset_dir, read_asset=read_asset)) for tile in group] for group in groups]
     base_height = 135
     top_pad = 100 if any(tile.stacked for group in groups for tile in group) else 0
     widths: list[int] = []
@@ -235,10 +240,15 @@ def render(hand: Hand, output: Path) -> None:
             x += image.width + 2
         if group:
             x -= 2
-    output.parent.mkdir(parents=True, exist_ok=True)
     scaled_size = tuple(max(1, round(dimension * OUTPUT_SCALE)) for dimension in canvas.size)
     canvas = canvas.resize(scaled_size, RESAMPLE_LANCZOS)
-    canvas.convert("RGB").save(output)
+    return canvas.convert("RGB")
+
+
+def render(hand: Hand, output: Path) -> None:
+    image=render_image(hand)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output)
 
 
 def timestamped_output_path(now: datetime | None = None) -> Path:

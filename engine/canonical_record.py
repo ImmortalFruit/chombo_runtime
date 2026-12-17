@@ -27,6 +27,9 @@ from engine.observer_projection import Observer, ObserverKind, PUBLIC_OBSERVER, 
 from engine.game_state import SEATS, Seat
 from engine.rule_drafts import DraftStore, DraftValidator, confirmed_ref, new_draft, snapshot
 from engine.rule_profiles import _canonical_snapshot_id
+from engine.knowledge_store import concept_document
+from engine.producer_manifest import manifest_revision
+from engine.record_catalog_assets import RecordCatalogAssets, RecordCatalogError, CODE as CODE_CATALOG, METADATA as METADATA_CATALOG, APPROVAL as APPROVAL_CATALOG
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,9 +152,9 @@ def development_producer(root: Path = ROOT) -> dict[str, str]:
                                   capture_output=True, text=True, timeout=5).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         try:
-            revision = json.loads((root / "release-manifest.json").read_text(encoding="utf-8"))["source_revision"]
-        except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
-            raise CanonicalRecordError("PRODUCER_METADATA_REQUIRED", {"field": "build_revision"}) from error
+            revision = manifest_revision(root)
+        except ValueError:
+            raise CanonicalRecordError("PRODUCER_METADATA_REQUIRED", {"field": "build_revision"}) from None
     return _producer("0.3.0-dev.r3-01", revision, "chombo-engine.v0.3")
 
 
@@ -328,10 +331,14 @@ def _validate_header(document: Mapping[str, Any], *, allow_evaluation: bool) -> 
 
 def _remaining_engine_dependencies(missing: set, actual: set, root: Path) -> set:
     """Resolve only explicitly verified code hashes; never substitute rule data."""
-    path = root / "engine/profiles/record_engine_code_compatibility.v1.json"
-    if not path.is_file():
+    try:
+        with RecordCatalogAssets(root) as assets:
+            raw = assets.read(CODE_CATALOG, optional=True)
+    except RecordCatalogError:
+        _fail("DEPENDENCY_UNSUPPORTED", dependency="code_compatibility")
+    if raw is None:
         return missing
-    catalog = _strict_load(path.read_bytes())
+    catalog = _strict_load(raw)
     _fields(catalog, {"schema_version", "catalog_id", "entries"}, location="code_compatibility")
     if type(catalog["schema_version"]) is not int or catalog["schema_version"] != 1 or catalog["catalog_id"] != "chombo.record_engine_code_compatibility.v1":
         _fail("DEPENDENCY_UNSUPPORTED", dependency="code_compatibility")
@@ -358,6 +365,81 @@ def _remaining_engine_dependencies(missing: set, actual: set, root: Path) -> set
         if dependency in remaining and any(("engine_code", identity, digest) in actual for digest in compatible):
             remaining.remove(dependency)
     return remaining
+
+
+_MATCH_END_METADATA_COMPATIBILITY = {
+    "path": "concepts/match-end-conditions.json",
+    "concept_ids": [
+        "game.match.end.continuation", "game.match.end.exceptional",
+        "game.match.end.final_deposit", "game.match.end.input",
+        "game.match.end.result", "game.match.end.scheduled", "game.match.extension",
+    ],
+    "current_digest": "sha256:6f2fd3bc39288325f223fb3ee438749c0ae32a3d7a85ec5db705039d646f3834",
+    "compatible_digests": ["sha256:b2e980d1f8f111094f4b6d5327ad4f1deb1b9cf986b35552e74245d72b74562c"],
+    "semantic_digest": "sha256:8178d6d4cde72ef222cef36f83d60cd50aa7005e7d7b235134189ce96a6628fb",
+    "verification_id": "chombo.v053.match_end_approval_scope_metadata",
+    "approval_catalog": {
+        "path": "engine/profiles/custom_rule_approval.v1.json",
+        "id": "custom_rule_approval.v1",
+        "version": "1",
+        "current_digest": "sha256:db94fe2986c09ef1fbac40cf24eefcd234ee45432575d81306ba6190c8661072",
+        "compatible_digests": [
+            "sha256:8a2b04b420eb85ec81714389933583b32e18747594866bc2e4fe8abae3fc12c9"
+        ]
+    },
+}
+
+
+def _remaining_concept_metadata_dependencies(missing: set, actual: Sequence[Mapping[str, Any]], root: Path) -> set:
+    """Accept one reviewed metadata migration, never new qualification or rules."""
+    expected = _MATCH_END_METADATA_COMPATIBILITY
+    identities = set(expected["concept_ids"])
+    approval = expected["approval_catalog"]
+    if not any((kind == "concept" and identity in identities) or (kind == "approval_catalog" and identity == approval["id"]) for kind, identity, _ in missing):
+        return missing
+    try:
+        with RecordCatalogAssets(root) as assets:
+            raw = assets.read(METADATA_CATALOG, optional=True)
+            if raw is None:
+                return missing
+            catalog = _strict_load(raw)
+            _fields(catalog, {"schema_version", "catalog_id", "entries"}, location="concept_metadata_compatibility")
+            if (type(catalog["schema_version"]) is not int or catalog["schema_version"] != 1
+                    or catalog["catalog_id"] != "chombo.record_concept_metadata_compatibility.v1"
+                    or catalog["entries"] != [expected]):
+                _fail("DEPENDENCY_UNSUPPORTED", dependency="concept_metadata_compatibility")
+            try:
+                current = concept_document(root / "concepts", "match-end-conditions.json")
+                if (current.get("status") != "QUALIFIED" or _digest(current) != expected["current_digest"]
+                        or _digest({key: value for key, value in current.items() if key != "approval_scope"}) != expected["semantic_digest"]
+                        or sorted(item["concept_id"] for item in current["concepts"]) != expected["concept_ids"]):
+                    return missing
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                return missing
+            try:
+                if _digest(_strict_load(assets.read(APPROVAL_CATALOG))) != approval["current_digest"]:
+                    return missing
+            except (OSError, ValueError, TypeError):
+                return missing
+            allowed_digests = {expected["current_digest"], *expected["compatible_digests"]}
+            related = [item for item in actual if item["kind"] == "concept" and item["id"] in identities]
+            if any(item["version"] != "QUALIFIED" or item["digest"] not in allowed_digests for item in related):
+                return missing
+            old = {(item["kind"], item["id"], item["digest"]) for item in related}
+            remaining = set(missing)
+            for identity in expected["concept_ids"]:
+                dependency = ("concept", identity, expected["current_digest"])
+                if dependency in remaining and any(("concept", identity, digest) in old for digest in expected["compatible_digests"]):
+                    remaining.remove(dependency)
+            related_approval = [item for item in actual if item["kind"] == "approval_catalog" and item["id"] == approval["id"]]
+            if any(item["version"] != approval["version"] or item["digest"] not in {approval["current_digest"], *approval["compatible_digests"]} for item in related_approval):
+                return missing
+            dependency = ("approval_catalog", approval["id"], approval["current_digest"])
+            if dependency in remaining and any(item["digest"] in approval["compatible_digests"] for item in related_approval):
+                remaining.remove(dependency)
+            return remaining
+    except RecordCatalogError:
+        _fail("DEPENDENCY_UNSUPPORTED", dependency="concept_metadata_compatibility")
 
 
 def _validate_rules(rules: Any, root: Path) -> tuple[str, str]:
@@ -412,6 +494,7 @@ def _validate_rules(rules: Any, root: Path) -> tuple[str, str]:
     missing = trusted_dependencies - actual_set
     if missing:
         missing = _remaining_engine_dependencies(missing, actual_set, root)
+        missing = _remaining_concept_metadata_dependencies(missing, actual_dependencies, root)
         if missing:
             _fail("DEPENDENCY_MISSING", dependencies=sorted(item[1] for item in missing))
     return ref["profile_id"], ref["snapshot_id"]
@@ -581,10 +664,11 @@ def validate_record(document: Mapping[str, Any], *, root: Path = ROOT,
 
 
 def read_record(path: Path, *, root: Path = ROOT, allow_evaluation: bool = False) -> dict[str, Any]:
+    from engine.record_file_port import read_record_file
     try:
-        raw = path.read_bytes()
-    except OSError as error:
-        raise CanonicalRecordError("RECORD_READ_FAILED", {"path": str(path)}) from error
+        raw = read_record_file(path)
+    except ValueError:
+        raise CanonicalRecordError("RECORD_READ_FAILED", {}) from None
     document = _strict_load(raw)
     validate_record(document, root=root, allow_evaluation=allow_evaluation)
     return deepcopy(document)
@@ -603,23 +687,8 @@ def read_record_bytes(raw: bytes, *, root: Path = ROOT,
 def write_record(document: Mapping[str, Any], path: Path, *, root: Path = ROOT,
                  allow_evaluation: bool = False) -> None:
     validate_record(document, root=root, allow_evaluation=allow_evaluation)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{uuid4()}.tmp")
-    try:
-        with temporary.open("xb") as stream:
-            stream.write(_canonical(document) + b"\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        temporary.replace(path)
-        if os.name != "nt":
-            directory = os.open(path.parent, os.O_RDONLY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-    finally:
-        if temporary.exists():
-            temporary.unlink()
+    from engine.record_file_port import create_record_file
+    create_record_file(path, _canonical(document) + b"\n")
 
 
 def _viewer_hand(record: Mapping[str, Any], hand: Mapping[str, Any], observer: Observer) -> dict[str, Any]:

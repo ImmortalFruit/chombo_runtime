@@ -1,6 +1,6 @@
 {
   "name": "chombo",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "確認済みの知識と計算機能で日本麻雀の学習・対局を支援するCodex向けエージェント",
   "author": {
     "name": "Immortal_Fruit"

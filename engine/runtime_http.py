@@ -16,6 +16,18 @@ class RuntimeHandler(NavigatorHandler):
             "request_id": request_id or str(uuid4()), "operation": operation, "input": inputs}, self.server.services.context())
 
     def do_GET(self):
+        if self.path.startswith('/api/v1/credentials/education/explain'):
+            from engine.education_explanation_http import handle
+            return handle(self,mutation=False)
+        if self.path.startswith('/api/v1/credentials/search'):
+            from engine.search_http import handle
+            return handle(self,mutation=False)
+        if self.path.startswith('/api/v1/credentials/conversation'):
+            from engine.conversation_http import handle
+            return handle(self, mutation=False)
+        if self.path.startswith('/api/v1/credentials/education'):
+            from engine.education_http import handle
+            return handle(self, mutation=False)
         if self.path.startswith("/api/v1/credentials/"):
             return self.credentials_request(False)
         path = urlparse(self.path).path
@@ -32,7 +44,30 @@ class RuntimeHandler(NavigatorHandler):
             self.wfile.write(raw)
             return
         if path == "/api/v1/capabilities":
-            return self._json(200, self.server.application.capabilities())
+            result=self.server.application.capabilities()
+            available=self.server.services.conversation_dispatch.available()
+            result['conversation']={'contract_version':'1.2.0','available':available,'endpoint':'/api/v1/credentials/conversation/invoke'}
+            if self.server.services.conversation_plans.intent_adapter is not None:result['conversation']['interpretation']='EXTERNAL_FIRST'
+            # Entry readiness only; start still validates its owner and bank.
+            result['education']={'entry_available':self.server.services.education._accepted(),
+                'session_endpoint':'/api/v1/credentials/education/session',
+                'invoke_endpoint':'/api/v1/credentials/education/invoke'}
+            result['search']={'contract_version':'1.2.0','available':self.server.services.search_dispatch.available(),
+                'session_endpoint':'/api/v1/credentials/search/session','invoke_endpoint':'/api/v1/credentials/search/invoke'}
+            from engine.conversation_search import TOPICS as search_topics
+            result['search']['topics']=[{'topic_id':key,'label':value[1]} for key,value in search_topics.items()] if result['search']['available'] else []
+            result['conversation_search']={'contract_version':'1.2.0','available':self.server.services.conversation_search_dispatch.available(),
+                'invoke_endpoint':'/api/v1/credentials/search/conversation/invoke'}
+            result['education_explanation']={'contract_version':'1.2.0','available':self.server.services.education_explanation_dispatch.available(),
+                'invoke_endpoint':'/api/v1/credentials/education/explain/invoke'}
+            result['search_grounding']={'contract_version':'1.2.0','available':self.server.services.search_grounding_dispatch.available(),
+                'invoke_endpoint':'/api/v1/credentials/search/grounding/invoke'}
+            if available or result['search']['available'] or result['education_explanation']['available']:result['contract_versions']=[*result['contract_versions'],'1.2.0']
+            if getattr(self.server.services.runtime,'evaluation_mode',None)=='SIMULATED_LOCAL':
+                result['evaluation']={'mode':'SIMULATED_LOCAL','external_sends':False}
+            elif getattr(self.server.services.runtime,'evaluation_mode',None)=='LIVE_OPENAI':
+                result['evaluation']={'mode':'LIVE_OPENAI','external_sends':True,'providers':['openai']}
+            return self._json(200,result)
         if path == "/api/v1/context":
             s = self.server.services
             with s.lock:
@@ -57,6 +92,18 @@ class RuntimeHandler(NavigatorHandler):
         return self._json(404, {"code": "RESOURCE_NOT_FOUND"})
 
     def do_POST(self):
+        if self.path.startswith('/api/v1/credentials/education/explain'):
+            from engine.education_explanation_http import handle
+            return handle(self,mutation=True)
+        if self.path.startswith('/api/v1/credentials/search'):
+            from engine.search_http import handle
+            return handle(self,mutation=True)
+        if self.path.startswith('/api/v1/credentials/conversation'):
+            from engine.conversation_http import handle
+            return handle(self, mutation=True)
+        if self.path.startswith('/api/v1/credentials/education'):
+            from engine.education_http import handle
+            return handle(self, mutation=True)
         if self.path in {"/api/conversation/ref", "/api/conversation/confirm", "/api/conversation/answer", "/api/conversation/snapshot"}:
             with self.server.services.lock:
                 return super().do_POST()
